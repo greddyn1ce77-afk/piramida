@@ -1,0 +1,60 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { Table } = require('../server/table');
+const { Wallet } = require('../server/wallet');
+
+// Plays many hands with random human actions and checks that chips are never created or lost.
+test('table conserves chips over many random hands (incl. svara and leaving)', async () => {
+  const wallet = new Wallet(null);
+  const users = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id.toUpperCase() }));
+  const total = () => users.reduce((s, u) => s + wallet.balance(u.id), 0)
+    + table.seats.reduce((s, x) => s + x.stack, 0)
+    + (table.hand && !table.hand.finished ? table.hand.pot - 0 : 0);
+
+  let hands = 0, svaras = 0, acting = false;
+  const table = new Table({
+    id: 't', name: 'T', ante: 10, wallet, autoBots: false,
+    turnMs: 50, startDelayMs: 1, resultMs: 1, botDelayMs: [1, 2],
+    onChange: (t) => {
+      if (acting || t.phase !== 'playing' || !t.hand || t.hand.finished) return;
+      const cur = t.hand.currentPlayer();
+      const legal = t.hand.legalActions(cur.id);
+      const r = Math.random();
+      acting = true;
+      setImmediate(() => {
+        acting = false;
+        if (t.hand?.currentPlayer()?.id !== cur.id) return;
+        try {
+          if (r < 0.15) t.act(cur.id, { type: 'fold' });
+          else if (r < 0.35 && legal.canRaise) t.act(cur.id, { type: 'raise', to: legal.raiseMin });
+          else t.act(cur.id, { type: 'call' });
+        } catch (e) { /* state moved on */ }
+      });
+    },
+  });
+
+  const start = users.length * 1000;
+  for (const u of users) table.join(u);
+  const origFinish = table._finishResult.bind(table);
+  table._finishResult = () => {
+    hands++;
+    if (table.lastResult?.type === 'svara') svaras++;
+    // chips in seats + wallet + carried svara pot must equal the starting total
+    const carried = table.lastResult?.type === 'svara' ? table.lastResult.pot : 0;
+    const sum = users.reduce((s, u) => s + wallet.balance(u.id), 0) + table.seats.reduce((s, x) => s + x.stack, 0) + carried;
+    assert.equal(sum, start, `chip leak after hand ${hands}`);
+    return origFinish();
+  };
+
+  await new Promise((resolve) => {
+    const check = setInterval(() => {
+      if (hands === 60) table.leave('d');         // someone walks away mid-session
+      if (hands >= 200) { clearInterval(check); resolve(); }
+    }, 5);
+  });
+  table.destroy();
+  assert.ok(hands >= 200);
+  assert.ok(total() > 0);
+  console.log(`  played ${hands} hands, ${svaras} svaras`);
+});

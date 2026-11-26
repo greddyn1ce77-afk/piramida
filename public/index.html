@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Піраміда</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <button id="backBtn" class="icon-btn hidden" aria-label="Назад">‹</button>
+      <div class="brand">Піраміда</div>
+      <div class="balance" id="balance" title="Ваш баланс фішок">— <span class="chip-ico"></span></div>
+    </header>
+
+    <!-- LOBBY -->
+    <main id="lobby" class="screen hidden">
+      <section class="hero">
+        <div class="hero-cards">
+          <div class="card big" data-c="AS"></div><div class="card big" data-c="KS"></div><div class="card big" data-c="7C"></div>
+        </div>
+        <p class="hero-sub">Гра на ігрові фішки. Справжні гроші не використовуються.</p>
+        <button id="bonusBtn" class="btn gold hidden">Отримати бонус</button>
+        <p id="bonusNote" class="muted small hidden"></p>
+      </section>
+
+      <h2 class="section-title">Сєка</h2>
+      <div id="tableList" class="table-list"></div>
+
+      <details class="rules">
+        <summary>Правила сєки</summary>
+        <ul>
+          <li>Колода з 36 карт, кожному по 3 карти.</li>
+          <li>Очки рахують за картами однієї масті: туз — 11, К/Д/В/10 — 10, решта за номіналом. Максимум — 31.</li>
+          <li>Два тузи — 22. Три однакові карти: сума очок, три тузи — 33, три шістки — 34 (найсильніша комбінація).</li>
+          <li>7♣ («шаха») — джокер, заміняє будь-яку карту.</li>
+          <li>Кожен ставить анте. Далі по колу: <b>Пас</b>, <b>Підтримати</b> або <b>Підняти</b>. Коли всі зрівняли ставки — карти відкривають.</li>
+          <li>Однакові очки — <b>свара</b>: банк лишається, і ці гравці отримують нові карти.</li>
+          <li>Чесність: до роздачі показується хеш колоди, після — ключ, за яким можна перевірити тасування.</li>
+        </ul>
+      </details>
+    </main>
+
+    <!-- TABLE -->
+    <main id="table" class="screen hidden">
+      <div class="felt-wrap">
+        <div class="felt" id="felt">
+          <div class="center">
+            <div class="pot-label">Банк</div>
+            <div class="pot" id="pot">0</div>
+            <div class="status" id="status"></div>
+          </div>
+        </div>
+      </div>
+
+      <section class="me" id="me">
+        <div class="me-info">
+          <div class="me-name" id="meName"></div>
+          <div class="me-stack" id="meStack"></div>
+        </div>
+        <div class="me-cards" id="meCards"></div>
+        <div class="me-score" id="meScore"></div>
+        <div class="me-timer"><div id="meTimerBar"></div></div>
+      </section>
+
+      <section class="actions" id="actions">
+        <button class="btn ghost" id="foldBtn">Пас</button>
+        <button class="btn" id="callBtn">Підтримати</button>
+        <button class="btn gold" id="raiseBtn">Підняти</button>
+      </section>
+
+      <section class="raise-panel hidden" id="raisePanel">
+        <div class="raise-row">
+          <span>Ставка до</span>
+          <b id="raiseVal">0</b>
+        </div>
+        <input type="range" id="raiseRange" min="0" max="100" step="10">
+        <div class="raise-quick">
+          <button class="btn small ghost" data-q="min">Мін</button>
+          <button class="btn small ghost" data-q="half">½</button>
+          <button class="btn small ghost" data-q="max">Макс</button>
+        </div>
+        <div class="raise-row">
+          <button class="btn ghost" id="raiseCancel">Скасувати</button>
+          <button class="btn gold" id="raiseConfirm">Підняти</button>
+        </div>
+      </section>
+
+      <section class="table-tools" id="tools">
+        <button class="btn small ghost" id="addBotBtn">+ Бот</button>
+        <button class="btn small ghost" id="leaveBtn">Вийти зі столу</button>
+      </section>
+    </main>
+
+    <!-- RESULT -->
+    <div class="overlay hidden" id="result">
+      <div class="sheet">
+        <h3 id="resultTitle"></h3>
+        <div id="resultHands"></div>
+        <details class="fair">
+          <summary>Перевірити чесність роздачі</summary>
+          <p class="small muted">Хеш (показаний до роздачі): <code id="fairHash"></code></p>
+          <p class="small muted">Ключ: <code id="fairSeed"></code></p>
+          <p class="small muted">sha256(ключ) має дорівнювати хешу. Порядок колоди відновлюється з ключа (HMAC-SHA256 + Fisher–Yates).</p>
+        </details>
+      </div>
+    </div>
+
+    <div class="loader" id="loader"><div class="spinner"></div><p id="loaderText">Підключення…</p></div>
+    <div class="toast hidden" id="toast"></div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
