@@ -1,6 +1,7 @@
 'use strict';
 const http = require('http');
 const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const { WebSocketServer } = require('ws');
@@ -15,6 +16,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const APP_SHORT_NAME = process.env.APP_SHORT_NAME || ''; // set if the Mini App was created via /newapp
 let botUsername = process.env.BOT_USERNAME || '';
 
+const MIN_CLIENT_VERSION = 2;
 const PRIVATE_ANTES = [10, 50, 200];
 const MAX_PRIVATE_TABLES = 300;
 const PRIVATE_EMPTY_TTL_MS = 10 * 60 * 1000;
@@ -169,7 +171,22 @@ function handle(c, msg) {
 const app = express();
 app.disable('x-powered-by');
 app.get('/health', (_req, res) => res.json({ ok: true }));
-app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
+// Never let Telegram's webview keep a stale client: index.html is always revalidated and
+// points to versioned app.js/style.css, so every deploy is picked up on the next open.
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+const BUILD = (process.env.RAILWAY_GIT_COMMIT_SHA || String(Date.now())).slice(0, 10);
+const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8')
+  .replace('href="style.css"', `href="style.css?v=${BUILD}"`)
+  .replace('src="app.js"', `src="app.js?v=${BUILD}"`);
+const sendIndex = (_req, res) => {
+  res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.type('html').send(indexHtml);
+};
+app.get(['/', '/index.html'], sendIndex);
+app.use(express.static(PUBLIC_DIR, {
+  index: false,
+  setHeaders: (res) => res.set('Cache-Control', 'no-cache'),
+}));
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
@@ -208,6 +225,10 @@ wss.on('connection', (ws) => {
       }
       clients.set(user.id, c);
       send(ws, { t: 'hello', user, devMode: DEV_MODE });
+      if ((Number(msg.v) || 0) < MIN_CLIENT_VERSION) {
+        // a cached old client: it can't show blind cards etc. — ask to reopen
+        send(ws, { t: 'error', message: 'Вийшла нова версія гри. Закрийте її повністю і відкрийте знову.' });
+      }
       if (c.tableId) send(ws, { t: 'table', table: tables.get(c.tableId).view(user.id) });
       else send(ws, lobbyPayload(user.id));
       return;

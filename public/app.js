@@ -5,6 +5,7 @@
   const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
   const RANK = { J: 'В', Q: 'Д', K: 'К', A: 'Т' };
   const JOKER = '7C';
+  const CLIENT_VERSION = 2;
 
   const state = { user: null, devMode: false, screen: 'loader', lobby: null, table: null, clockOffset: 0, prevHandKey: null, raiseOpen: false };
   const startQ = new URLSearchParams(location.search);
@@ -76,7 +77,7 @@
     ws = new WebSocket(`${proto}://${location.host}/ws`);
     ws.onopen = () => {
       retry = 0;
-      const msg = { t: 'auth', initData: tg?.initData || '' };
+      const msg = { t: 'auth', v: CLIENT_VERSION, initData: tg?.initData || '' };
       if (!tg?.initData) msg.dev = devIdentity();
       ws.send(JSON.stringify(msg));
     };
