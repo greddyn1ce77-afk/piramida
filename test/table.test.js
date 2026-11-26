@@ -12,12 +12,17 @@ test('table conserves chips over many random hands (incl. svara and leaving)', a
     + table.seats.reduce((s, x) => s + x.stack, 0)
     + (table.hand && !table.hand.finished ? table.hand.pot - 0 : 0);
 
-  let hands = 0, svaras = 0, acting = false;
+  let hands = 0, svaras = 0, svaraJoins = 0, acting = false;
   const table = new Table({
     id: 't', name: 'T', ante: 10, wallet, autoBots: false,
-    turnMs: 50, startDelayMs: 1, resultMs: 1, botDelayMs: [1, 2],
+    turnMs: 50, startDelayMs: 1, resultMs: 1, svaraJoinMs: 1, botDelayMs: [1, 2],
     onChange: (t) => {
+      if (t.phase === 'result' && t.svara) {
+        for (const u of users) if (t.canJoinSvara(u.id) && Math.random() < 0.3) { svaraJoins++; t.joinSvara(u.id); }
+        return;
+      }
       if (acting || t.phase !== 'playing' || !t.hand || t.hand.finished) return;
+      for (const u of users) if (Math.random() < 0.2) t.hand.look(u.id);
       const cur = t.hand.currentPlayer();
       const legal = t.hand.legalActions(cur.id);
       const r = Math.random();
@@ -56,5 +61,22 @@ test('table conserves chips over many random hands (incl. svara and leaving)', a
   table.destroy();
   assert.ok(hands >= 200);
   assert.ok(total() > 0);
-  console.log(`  played ${hands} hands, ${svaras} svaras`);
+  console.log(`  played ${hands} hands, ${svaras} svaras, ${svaraJoins} svara buy-ins`);
+});
+
+test('svara buy-in: costs half the pot, only for players outside the tie', () => {
+  const wallet = new Wallet(null);
+  const t = new Table({ id: 'x', name: 'X', ante: 10, wallet, autoBots: false, startDelayMs: 1e9 });
+  for (const id of ['a', 'b', 'c']) t.join({ id, name: id });
+  t.phase = 'result';
+  t.svara = { ids: ['a', 'b'], origIds: ['a', 'b'], pot: 101, joinCost: 51 };
+  assert.equal(t.canJoinSvara('a'), false);
+  assert.equal(t.canJoinSvara('c'), true);
+  const before = t.seatOf('c').stack;
+  t.joinSvara('c');
+  assert.equal(t.seatOf('c').stack, before - 51);
+  assert.equal(t.svara.pot, 152);
+  assert.deepEqual(t.svara.ids, ['a', 'b', 'c']);
+  assert.throws(() => t.joinSvara('c'), /не можна/);
+  t.destroy();
 });

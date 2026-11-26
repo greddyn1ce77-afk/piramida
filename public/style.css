@@ -156,3 +156,28 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
   .felt { height: 270px; }
   .me-cards .card { --card-w: 62px; }
 }
+
+/* private tables */
+.private-box { background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 12px;
+  display: flex; flex-direction: column; gap: 10px; }
+.private-box p { margin: 0; }
+.seg { display: flex; background: rgba(0, 0, 0, .25); border-radius: 10px; padding: 3px; }
+.seg-btn { flex: 1; border: 0; background: transparent; padding: 8px 4px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; color: var(--muted); }
+.seg-btn.active { background: #2b3d33; color: var(--text); }
+.code-row { display: flex; gap: 8px; }
+.code-row input { flex: 1; min-width: 0; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); border-radius: 12px;
+  color: var(--text); padding: 10px 12px; font: inherit; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+.invite { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; background: var(--bg2);
+  border: 1px dashed var(--gold-d); border-radius: 14px; padding: 10px 12px; }
+.invite .code { font-size: 20px; font-weight: 800; letter-spacing: 3px; color: var(--gold); }
+
+/* blind play */
+.blind-row { grid-area: blind; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: rgba(233, 185, 73, .1); border: 1px solid rgba(233, 185, 73, .35); border-radius: 12px; padding: 8px 10px; }
+.me { grid-template-areas: "info score" "cards cards" "blind blind" "timer timer"; }
+.seat .tag.blind { color: #9fd3ff; }
+
+/* svara buy-in */
+.svara-join { margin-top: 12px; background: rgba(214, 69, 69, .12); border: 1px solid rgba(214, 69, 69, .5);
+  border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; text-align: center; }
+.sheet .svara-join { margin: 10px 0 0; }

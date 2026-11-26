@@ -7,6 +7,8 @@
   const JOKER = '7C';
 
   const state = { user: null, devMode: false, screen: 'loader', lobby: null, table: null, clockOffset: 0, prevHandKey: null, raiseOpen: false };
+  const startQ = new URLSearchParams(location.search);
+  state.startCode = tg?.initDataUnsafe?.start_param || startQ.get('table') || null; // invite link → private table
   let ws = null;
   let retry = 0;
 
@@ -109,6 +111,10 @@
         setBalance(m.balance);
         renderLobby();
         show('lobby');
+        if (state.startCode) {
+          send({ t: 'joinCode', code: state.startCode });
+          state.startCode = null;
+        }
         break;
       case 'table':
         state.clockOffset = m.table.serverNow - Date.now();
@@ -203,7 +209,8 @@
         <div class="nm">${esc(s.name)}</div>
         <div class="st">${fmt(p ? p.stack : s.stack)}</div>
         <div class="cards">${cards}</div>
-        ${rv ? `<div class="tag">${esc(rv.label)}</div>` : p?.folded ? '<div class="tag">пас</div>' : !p && t.phase === 'playing' ? '<div class="tag">чекає</div>' : ''}`;
+        ${rv ? `<div class="tag">${esc(rv.label)}</div>` : p?.folded ? '<div class="tag">пас</div>'
+          : p?.blind ? '<div class="tag blind">в темну</div>' : !p && t.phase === 'playing' ? '<div class="tag">чекає</div>' : ''}`;
       felt.appendChild(el);
     });
 
@@ -228,14 +235,26 @@
     $('meName').textContent = state.user?.name || '';
     $('meStack').textContent = `Фішки за столом: ${fmt(mp ? mp.stack : mySeat?.stack || 0)}${mp?.contrib ? ` · ставка ${fmt(mp.contrib)}` : ''}`;
     $('me').classList.toggle('folded', !!mp?.folded);
+    const isBlind = !!(mp && mp.blind && !mp.cards);
     if (mp?.cards) {
-      $('meCards').innerHTML = mp.cards.map((c) => cardHTML(c, newDeal ? 'deal' : '')).join('');
+      $('meCards').innerHTML = mp.cards.map((c) => cardHTML(c, newDeal || state.justLooked ? 'deal' : '')).join('');
       $('meScore').textContent = mp.score ? mp.score.label : '';
       $('meScore').classList.remove('hidden');
+      state.justLooked = false;
+    } else if (isBlind) {
+      $('meCards').innerHTML = [null, null, null].map((c) => cardHTML(c, newDeal ? 'deal' : '')).join('');
+      $('meScore').classList.add('hidden');
     } else {
       $('meCards').innerHTML = '';
       $('meScore').classList.add('hidden');
     }
+    $('blindRow').classList.toggle('hidden', !(isBlind && !mp.folded && t.phase === 'playing'));
+
+    // private table: code + invite
+    $('invite').classList.toggle('hidden', !t.private);
+    if (t.private) $('tableCode').textContent = t.code;
+
+    updateSvaraJoin(t);
 
     // actions
     const legal = h?.legal;
@@ -282,7 +301,7 @@
     $('resultHands').innerHTML = hands.length
       ? hands.map((x) => `
         <div class="rhand ${x.id === r.winnerId ? 'win' : ''}">
-          <div class="who">${esc(nameOf(x.id))}</div>
+          <div class="who">${esc(nameOf(x.id))}${x.blind ? ' <span class="small muted">(в темну)</span>' : ''}</div>
           <div class="cards">${x.cards.map((c) => cardHTML(c)).join('')}</div>
           <div class="pts">${esc(x.label)}</div>
         </div>`).join('')
@@ -325,7 +344,16 @@
     send({ t: 'act', type: 'raise', to: Number($('raiseRange').value) });
     closeRaise();
   });
-  $('raiseRange').addEventListener('input', () => { $('raiseVal').textContent = fmt($('raiseRange').value); });
+  function updateRaiseVal() {
+    const to = Number($('raiseRange').value);
+    $('raiseVal').textContent = fmt(to);
+    const t = state.table;
+    const me = t?.hand?.players.find((p) => p.id === t.meId);
+    if (!me) return;
+    const cost = me.blind ? Math.ceil((to - me.level) / 2) : to - me.level;
+    $('raiseCost').textContent = `Вам це коштує ${fmt(cost)}${me.blind ? ' (в темну — вдвічі дешевше)' : ''}`;
+  }
+  $('raiseRange').addEventListener('input', updateRaiseVal);
   document.querySelector('.raise-quick').addEventListener('click', (e) => {
     const q = e.target.dataset.q;
     const legal = state.table?.hand?.legal;
@@ -335,7 +363,7 @@
     const v = q === 'min' ? legal.raiseMin : q === 'max' ? legal.raiseMax
       : Math.round((legal.raiseMin + (legal.raiseMax - legal.raiseMin) / 2) / step) * step;
     r.value = Math.max(legal.raiseMin, Math.min(legal.raiseMax, v));
-    $('raiseVal').textContent = fmt(r.value);
+    updateRaiseVal();
   });
 
   function openRaise() {
@@ -347,7 +375,7 @@
     r.max = legal.raiseMax;
     r.step = t.ante;
     r.value = legal.raiseMin;
-    $('raiseVal').textContent = fmt(legal.raiseMin);
+    updateRaiseVal();
     $('raisePanel').classList.remove('hidden');
     $('actions').classList.add('hidden');
   }
@@ -370,6 +398,63 @@
     if (tg?.showConfirm) tg.showConfirm(text, (ok) => ok && go());
     else if (confirm(text)) go();
   }
+
+  // ---------- blind play ----------
+  $('lookBtn').addEventListener('click', () => { tap(); state.justLooked = true; send({ t: 'look' }); });
+
+  // ---------- svara buy-in ----------
+  function updateSvaraJoin(t) {
+    const sv = t.svaraNext;
+    const show = t.phase === 'result' && sv;
+    const names = sv ? sv.ids.map((id) => esc(nameOf(id)) + (sv.origIds.includes(id) ? '' : ' (підсів)')).join(', ') : '';
+    const canJoin = show && sv.canJoin;
+    const text = canJoin
+      ? `Свара на ${fmt(sv.pot)}. Можна увійти за пів банку: <b>${fmt(sv.joinCost)}</b>. Грають: ${names}`
+      : show ? `Грають у сварі: ${names}` : '';
+    for (const [box, txt, btn] of [['svaraJoin', 'svaraJoinText', 'svaraJoinBtn'], ['sheetJoin', 'sheetJoinText', 'sheetJoinBtn']]) {
+      $(box).classList.toggle('hidden', !show);
+      $(txt).innerHTML = text;
+      $(btn).classList.toggle('hidden', !canJoin);
+      $(btn).textContent = canJoin ? `Увійти в свару за ${fmt(sv.joinCost)}` : '';
+    }
+  }
+  const joinSvara = () => { tap(); send({ t: 'joinSvara' }); };
+  $('svaraJoinBtn').addEventListener('click', joinSvara);
+  $('sheetJoinBtn').addEventListener('click', joinSvara);
+
+  // ---------- private tables ----------
+  let privAnte = 10;
+  $('privAnte').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ante]');
+    if (!b) return;
+    privAnte = Number(b.dataset.ante);
+    document.querySelectorAll('#privAnte .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
+  });
+  $('createPrivBtn').addEventListener('click', () => { tap(); send({ t: 'createPrivate', ante: privAnte }); });
+  const joinByCode = () => {
+    const code = $('codeInput').value.trim();
+    if (!code) return toast('Введіть код столу');
+    tap();
+    send({ t: 'joinCode', code });
+  };
+  $('joinCodeBtn').addEventListener('click', joinByCode);
+  $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinByCode(); });
+
+  $('inviteBtn').addEventListener('click', async () => {
+    const t = state.table;
+    if (!t?.private) return;
+    tap();
+    const link = t.inviteLink || `${location.origin}/?table=${t.code}`;
+    const text = `Сідай за мій стіл у «Піраміді» — граємо в сєку! Код: ${t.code}`;
+    if (tg?.openTelegramLink && t.inviteLink) {
+      tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`);
+      return;
+    }
+    try {
+      if (navigator.share) await navigator.share({ title: 'Піраміда', text, url: link });
+      else { await navigator.clipboard.writeText(link); toast('Посилання скопійовано'); }
+    } catch { /* user cancelled */ }
+  });
 
   hydrateStaticCards();
   connect();

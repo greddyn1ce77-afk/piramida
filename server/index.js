@@ -1,5 +1,6 @@
 'use strict';
 const http = require('http');
+const crypto = require('crypto');
 const path = require('path');
 const express = require('express');
 const { WebSocketServer } = require('ws');
@@ -11,6 +12,13 @@ const PORT = Number(process.env.PORT) || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
 const DEV_MODE = process.env.DEV_MODE === '1';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
+const APP_SHORT_NAME = process.env.APP_SHORT_NAME || ''; // set if the Mini App was created via /newapp
+let botUsername = process.env.BOT_USERNAME || '';
+
+const PRIVATE_ANTES = [10, 50, 200];
+const MAX_PRIVATE_TABLES = 300;
+const PRIVATE_EMPTY_TTL_MS = 10 * 60 * 1000;
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 if (!BOT_TOKEN && !DEV_MODE) {
   console.warn('BOT_TOKEN is not set and DEV_MODE is off — nobody will be able to log in.');
@@ -38,7 +46,7 @@ function lobbyPayload(userId) {
     t: 'lobby',
     balance: wallet.balance(userId),
     bonus: wallet.bonusStatus(userId),
-    tables: [...tables.values()].map((t) => t.summary()),
+    tables: [...tables.values()].filter((t) => !t.isPrivate).map((t) => t.summary()),
   };
 }
 
@@ -50,6 +58,69 @@ function broadcastTable(table) {
       send(c.ws, lobbyPayload(c.user.id));
     }
   }
+}
+
+// ---------- private tables ----------
+function newCode() {
+  for (;;) {
+    let code = '';
+    for (let i = 0; i < 6; i++) code += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
+    if (!tables.has('p_' + code)) return code;
+  }
+}
+
+function inviteLinkFor(code) {
+  if (!botUsername) return null; // client falls back to its own URL (?table=CODE)
+  return APP_SHORT_NAME
+    ? `https://t.me/${botUsername}/${APP_SHORT_NAME}?startapp=${code}`
+    : `https://t.me/${botUsername}?startapp=${code}`;
+}
+
+function createPrivateTable(user, ante) {
+  ante = Number(ante);
+  if (!PRIVATE_ANTES.includes(ante)) throw new Error('Невірне анте');
+  const own = [...tables.values()].find((t) => t.isPrivate && t.ownerId === user.id && t.seats.length > 0);
+  if (own) throw new Error(`У вас уже є приватний стіл ${own.code}`);
+  if ([...tables.values()].filter((t) => t.isPrivate).length >= MAX_PRIVATE_TABLES) {
+    throw new Error('Забагато приватних столів, спробуйте пізніше');
+  }
+  const code = newCode();
+  const t = new Table({
+    id: 'p_' + code, game: 'seka', name: `Приватний стіл ${code}`, ante, wallet, onChange: broadcastTable,
+    autoBots: false, isPrivate: true, code, inviteLink: inviteLinkFor(code),
+  });
+  t.ownerId = user.id;
+  tables.set(t.id, t);
+  return t;
+}
+
+function findByCode(code) {
+  const norm = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return tables.get('p_' + norm) || null;
+}
+
+// remove private tables that stayed empty for a while
+setInterval(() => {
+  const now = Date.now();
+  for (const t of tables.values()) {
+    if (!t.isPrivate) continue;
+    if (t.seats.length > 0) { t.emptySince = null; continue; }
+    if (!t.emptySince) t.emptySince = now;
+    else if (now - t.emptySince > PRIVATE_EMPTY_TTL_MS) { t.destroy(); tables.delete(t.id); }
+  }
+}, 60 * 1000).unref();
+
+function joinTable(c, t) {
+  if (c.tableId && c.tableId !== t.id) leaveTable(c);
+  t.join(c.user);
+  c.tableId = t.id;
+  send(c.ws, { t: 'table', table: t.view(c.user.id) });
+}
+
+function currentTable(c) {
+  const t = tables.get(c.tableId);
+  if (!t) throw new Error('Ви не за столом');
+  return t;
 }
 
 function leaveTable(c) {
@@ -65,25 +136,27 @@ function handle(c, msg) {
       return send(c.ws, lobbyPayload(c.user.id));
     case 'join': {
       const t = tables.get(msg.tableId);
-      if (!t) throw new Error('Стіл не знайдено');
-      if (c.tableId && c.tableId !== t.id) leaveTable(c);
-      t.join(c.user);
-      c.tableId = t.id;
-      return send(c.ws, { t: 'table', table: t.view(c.user.id) });
+      if (!t || t.isPrivate) throw new Error('Стіл не знайдено');
+      return joinTable(c, t);
     }
+    case 'joinCode': {
+      const t = findByCode(msg.code);
+      if (!t) throw new Error('Стіл з таким кодом не знайдено');
+      return joinTable(c, t);
+    }
+    case 'createPrivate':
+      return joinTable(c, createPrivateTable(c.user, msg.ante));
+    case 'look':
+      return currentTable(c).look(c.user.id);
+    case 'joinSvara':
+      return currentTable(c).joinSvara(c.user.id);
     case 'leave':
       leaveTable(c);
       return send(c.ws, lobbyPayload(c.user.id));
-    case 'act': {
-      const t = tables.get(c.tableId);
-      if (!t) throw new Error('Ви не за столом');
-      return t.act(c.user.id, { type: msg.type, to: msg.to });
-    }
-    case 'addBot': {
-      const t = tables.get(c.tableId);
-      if (!t) throw new Error('Ви не за столом');
-      return t.addBot();
-    }
+    case 'act':
+      return currentTable(c).act(c.user.id, { type: msg.type, to: msg.to });
+    case 'addBot':
+      return currentTable(c).addBot();
     case 'bonus':
       if (!wallet.claimBonus(c.user.id)) throw new Error('Бонус зараз недоступний');
       return send(c.ws, lobbyPayload(c.user.id));
@@ -173,6 +246,23 @@ wss.on('connection', (ws) => {
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
 });
+
+// learn the bot's @username for invite links
+async function loadBotUsername() {
+  if (botUsername || !BOT_TOKEN) return;
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getMe`);
+    const j = await r.json();
+    if (j.ok) {
+      botUsername = j.result.username;
+      for (const t of tables.values()) if (t.isPrivate) t.inviteLink = inviteLinkFor(t.code);
+      console.log(`Bot username: @${botUsername}`);
+    }
+  } catch (e) {
+    console.warn('getMe failed:', e.message);
+  }
+}
+loadBotUsername();
 
 server.listen(PORT, () => console.log(`Piramida server on :${PORT}${DEV_MODE ? ' (DEV_MODE)' : ''}`));
 

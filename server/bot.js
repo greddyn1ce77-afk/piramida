@@ -23,4 +23,20 @@ function botDecision(view, me, rand = Math.random) {
   return { type: 'fold' };
 }
 
-module.exports = { botDecision, BOT_NAMES };
+// A bot playing «в темну» looks at its cards once the betting gets expensive.
+function botWantsToLook(view, rand = Math.random) {
+  const legal = view.legal;
+  if (legal.toCall > view.ante * 2) return true;
+  return rand() < 0.3;
+}
+
+// Decision without seeing the cards: mostly keep going cheaply, sometimes push.
+function botBlindDecision(view, rand = Math.random) {
+  const legal = view.legal;
+  const r = rand();
+  if (legal.canRaise && r < 0.15) return { type: 'raise', to: legal.raiseMin };
+  if (r < 0.9) return { type: 'call' };
+  return { type: 'fold' };
+}
+
+module.exports = { botDecision, botBlindDecision, botWantsToLook, BOT_NAMES };

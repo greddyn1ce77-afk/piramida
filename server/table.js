@@ -1,7 +1,7 @@
 // A table: seats, hand lifecycle, timers, bots, «свара» re-deals.
 'use strict';
 const { Hand } = require('./engine');
-const { botDecision, BOT_NAMES } = require('./bot');
+const { botDecision, botBlindDecision, botWantsToLook, BOT_NAMES } = require('./bot');
 
 const BUY_IN_ANTES = 50;     // buy-in = 50 antes
 const MIN_ANTES = 2;         // need at least 2 antes to be dealt in
@@ -10,13 +10,15 @@ let botCounter = 0;
 
 class Table {
   constructor({ id, game = 'seka', name, ante, wallet, onChange, maxSeats = 6, turnMs = 25000, startDelayMs = 3000,
-    resultMs = 5000, botDelayMs = [900, 1800], autoBots = true }) {
-    Object.assign(this, { id, game, name, ante, wallet, onChange, maxSeats, turnMs, startDelayMs, resultMs, botDelayMs, autoBots });
+    resultMs = 5000, svaraJoinMs = 9000, botDelayMs = [900, 1800], autoBots = true, isPrivate = false, code = null,
+    inviteLink = null, rand = Math.random }) {
+    Object.assign(this, { id, game, name, ante, wallet, onChange, maxSeats, turnMs, startDelayMs, resultMs, svaraJoinMs,
+      botDelayMs, autoBots, isPrivate, code, inviteLink, rand });
     this.seats = [];
     this.hand = null;
     this.phase = 'waiting'; // waiting | countdown | playing | result
     this.dealer = 0;
-    this.svara = null;      // { ids, pot } when the next hand is a re-deal
+    this.svara = null;      // { ids, pot, joinCost, origIds } when the next hand is a re-deal
     this.timer = null;
     this.deadline = null;
     this.lastResult = null;
@@ -31,7 +33,8 @@ class Table {
   }
 
   summary() {
-    return { id: this.id, game: this.game, name: this.name, ante: this.ante, players: this.seats.length, humans: this.humans.length, maxSeats: this.maxSeats };
+    return { id: this.id, game: this.game, name: this.name, ante: this.ante, players: this.seats.length,
+      humans: this.humans.length, maxSeats: this.maxSeats, private: this.isPrivate };
   }
 
   // ---------- seating ----------
@@ -73,6 +76,30 @@ class Table {
     this.seats.push({ id: `bot${++botCounter}`, name, isBot: true, stack: this.ante * BUY_IN_ANTES, leaving: false });
     this._changed();
     this._schedule();
+  }
+
+  // «в темну»: a player decides to look at their cards
+  look(userId) {
+    if (this.phase !== 'playing' || !this.hand || this.hand.finished) return;
+    this.hand.look(userId);
+    this._changed();
+  }
+
+  // «підсадка до свари»: a player outside the tie buys into the re-deal for half of the pot
+  canJoinSvara(userId) {
+    const sv = this.svara;
+    const seat = this.seatOf(userId);
+    return !!(this.phase === 'result' && sv && seat && !seat.leaving && !sv.ids.includes(userId)
+      && seat.stack >= sv.joinCost + this.ante);
+  }
+
+  joinSvara(userId) {
+    if (!this.canJoinSvara(userId)) throw new Error('Зараз не можна увійти в свару');
+    const seat = this.seatOf(userId);
+    seat.stack -= this.svara.joinCost;
+    this.svara.pot += this.svara.joinCost;
+    this.svara.ids.push(userId);
+    this._changed();
   }
 
   _bumpBot() {
@@ -137,6 +164,7 @@ class Table {
       players = [...players.slice(this.dealer), ...players.slice(0, this.dealer)];
     }
     this.hand = new Hand({ seats: players.map((s) => ({ id: s.id, name: s.name, stack: s.stack })), ante: this.ante, ...opts });
+    for (const s of players) if (s.isBot && this.rand() < 0.7) this.hand.look(s.id);
     this.phase = 'playing';
     this.lastResult = null;
     this._afterAction();
@@ -157,7 +185,10 @@ class Table {
     }
     if (h.finished) {
       this.lastResult = h.result;
-      if (h.result.type === 'svara') this.svara = { ids: h.result.svaraIds, pot: h.result.pot };
+      if (h.result.type === 'svara') {
+        this.svara = { ids: [...h.result.svaraIds], origIds: [...h.result.svaraIds], pot: h.result.pot,
+          joinCost: Math.ceil(h.result.pot / 2) };
+      }
       return this._finishResult();
     }
     const cur = h.currentPlayer();
@@ -169,9 +200,14 @@ class Table {
     if (seat.isBot) {
       const [a, b] = this.botDelayMs;
       this._setTimer(() => {
-        const view = h.view(cur.id);
-        const me = view.players.find((p) => p.id === cur.id);
-        let decision = botDecision(view, me);
+        let view = h.view(cur.id);
+        let me = view.players.find((p) => p.id === cur.id);
+        if (me.blind && botWantsToLook(view, this.rand)) {
+          h.look(cur.id);
+          view = h.view(cur.id);
+          me = view.players.find((p) => p.id === cur.id);
+        }
+        const decision = me.blind ? botBlindDecision(view, this.rand) : botDecision(view, me, this.rand);
         try { h.act(cur.id, decision); } catch { h.act(cur.id, { type: 'call' }); }
         this._afterAction();
       }, a + Math.random() * (b - a));
@@ -186,6 +222,11 @@ class Table {
 
   _finishResult() {
     this.phase = 'result';
+    if (this.svara) {
+      for (const s of this.seats) {
+        if (s.isBot && this.canJoinSvara(s.id) && this.rand() < 0.15) this.joinSvara(s.id);
+      }
+    }
     this._changed();
     this._setTimer(() => {
       this.hand = null;
@@ -201,7 +242,7 @@ class Table {
         return;
       }
       this._toWaiting();
-    }, this.resultMs);
+    }, this.svara ? this.svaraJoinMs : this.resultMs);
   }
 
   _toWaiting() {
@@ -243,7 +284,11 @@ class Table {
       deadline: this.deadline,
       serverNow: Date.now(),
       turnMs: this.turnMs,
-      svaraNext: this.svara ? { ids: this.svara.ids, pot: this.svara.pot } : null,
+      svaraNext: this.svara ? { ids: this.svara.ids, origIds: this.svara.origIds, pot: this.svara.pot,
+        joinCost: this.svara.joinCost, canJoin: this.canJoinSvara(userId) } : null,
+      private: this.isPrivate,
+      code: this.code,
+      inviteLink: this.inviteLink,
       seats: this.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, stack: s.stack })),
       hand: hv,
       result: this.phase === 'result' ? this.lastResult : null,

@@ -29,6 +29,21 @@
       <h2 class="section-title">Сєка</h2>
       <div id="tableList" class="table-list"></div>
 
+      <h2 class="section-title">Приватний стіл</h2>
+      <div class="private-box">
+        <p class="small muted">Створіть стіл і надішліть друзям посилання. Ботів там немає, тільки ті, кого ви запросите.</p>
+        <div class="seg" id="privAnte">
+          <button class="seg-btn active" data-ante="10">Анте 10</button>
+          <button class="seg-btn" data-ante="50">Анте 50</button>
+          <button class="seg-btn" data-ante="200">Анте 200</button>
+        </div>
+        <button class="btn gold" id="createPrivBtn">Створити стіл</button>
+        <div class="code-row">
+          <input id="codeInput" maxlength="8" placeholder="Код столу" autocapitalize="characters" autocomplete="off">
+          <button class="btn" id="joinCodeBtn">Увійти</button>
+        </div>
+      </div>
+
       <details class="rules">
         <summary>Правила сєки</summary>
         <ul>
@@ -61,6 +76,10 @@
           <div class="me-stack" id="meStack"></div>
         </div>
         <div class="me-cards" id="meCards"></div>
+        <div class="blind-row hidden" id="blindRow">
+          <span class="small">Граєте <b>в темну</b>: ваші ставки вдвічі дешевші</span>
+          <button class="btn small gold" id="lookBtn">Подивитися карти</button>
+        </div>
         <div class="me-score" id="meScore"></div>
         <div class="me-timer"><div id="meTimerBar"></div></div>
       </section>
@@ -76,6 +95,7 @@
           <span>Ставка до</span>
           <b id="raiseVal">0</b>
         </div>
+        <div class="small muted" id="raiseCost"></div>
         <input type="range" id="raiseRange" min="0" max="100" step="10">
         <div class="raise-quick">
           <button class="btn small ghost" data-q="min">Мін</button>
@@ -86,6 +106,16 @@
           <button class="btn ghost" id="raiseCancel">Скасувати</button>
           <button class="btn gold" id="raiseConfirm">Підняти</button>
         </div>
+      </section>
+
+      <section class="svara-join hidden" id="svaraJoin">
+        <div class="small" id="svaraJoinText"></div>
+        <button class="btn gold" id="svaraJoinBtn">Увійти в свару</button>
+      </section>
+
+      <section class="invite hidden" id="invite">
+        <div><div class="small muted">Код столу</div><div class="code" id="tableCode"></div></div>
+        <button class="btn small gold" id="inviteBtn">Запросити друзів</button>
       </section>
 
       <section class="table-tools" id="tools">
@@ -99,6 +129,10 @@
       <div class="sheet">
         <h3 id="resultTitle"></h3>
         <div id="resultHands"></div>
+        <div class="svara-join hidden" id="sheetJoin">
+          <div class="small" id="sheetJoinText"></div>
+          <button class="btn gold" id="sheetJoinBtn">Увійти в свару</button>
+        </div>
         <details class="fair">
           <summary>Перевірити чесність роздачі</summary>
           <p class="small muted">Хеш (показаний до роздачі): <code id="fairHash"></code></p>

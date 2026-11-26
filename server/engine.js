@@ -111,10 +111,15 @@ function scoreHand(cards, rules = DEFAULT_RULES) {
 // Rules of a hand (prototype):
 //  * every player pays the ante (except in a «свара» re-deal, where the pot carries over);
 //  * single continuous betting round: fold / call / raise, until everyone still in has matched;
-//  * nobody can put in more than the shortest stack at the start — this avoids side pots;
+//  * «в темну»: a player who has not looked at their cards pays HALF of every bet.
+//    The server does not send a blind player their own cards until they choose to look;
+//  * bets are tracked as a "level" (what an open player would have put in), so blind and open
+//    players are compared fairly; chips actually paid are in `contrib`;
+//  * nobody can raise the level above the shortest stack at the start — this avoids side pots;
 //  * showdown: highest score wins; a tie starts a «свара» between the tied players.
 class Hand {
-  constructor({ seats, ante, maxRaiseMult = 10, seed = newSeed(), carryPot = 0, isSvara = false, rules = DEFAULT_RULES }) {
+  constructor({ seats, ante, maxRaiseMult = 10, seed = newSeed(), carryPot = 0, isSvara = false,
+    rules = DEFAULT_RULES, startBlind = true }) {
     if (seats.length < 2) throw new Error('need at least 2 players');
     this.ante = ante;
     this.minRaise = ante;
@@ -133,7 +138,9 @@ class Hand {
       name: s.name,
       stack: s.stack,
       cards: deck.slice(i * 3, i * 3 + 3),
-      contrib: 0,
+      contrib: 0,     // chips actually put in during betting
+      level: 0,       // bet level reached (open-player equivalent)
+      blind: startBlind,
       folded: false,
       acted: false,
     }));
@@ -163,18 +170,34 @@ class Hand {
     return this.finished ? null : this.players[this.turn];
   }
 
+  // chips needed to raise a player's level by `delta`
+  cost(p, delta) {
+    return p.blind ? Math.ceil(delta / 2) : delta;
+  }
+
   legalActions(playerId) {
     const p = this.currentPlayer();
     if (!p || p.id !== playerId) return null;
-    const toCall = this.currentBet - p.contrib;
     const minTo = this.currentBet + this.minRaise;
     const maxTo = Math.min(this.currentBet + this.maxRaise, this.cap);
     return {
-      toCall,
+      toCall: this.cost(p, this.currentBet - p.level),
+      blind: p.blind,
       canRaise: minTo <= maxTo,
-      raiseMin: minTo,   // "raise to" amounts (total contribution this hand)
+      raiseMin: minTo,   // "raise to" levels
       raiseMax: maxTo,
+      raiseMinCost: this.cost(p, minTo - p.level),
+      raiseMaxCost: this.cost(p, maxTo - p.level),
     };
+  }
+
+  // Look at your cards — ends blind play. Allowed at any moment, not only on your turn.
+  look(playerId) {
+    if (this.finished) return;
+    const p = this.players.find((x) => x.id === playerId);
+    if (!p || p.folded || !p.blind) return;
+    p.blind = false;
+    this.log.push({ id: p.id, type: 'look' });
   }
 
   act(playerId, action) {
@@ -186,16 +209,16 @@ class Hand {
       p.folded = true;
       this.log.push({ id: p.id, type: 'fold' });
     } else if (action.type === 'call') {
-      this._pay(p, legal.toCall);
-      this.log.push({ id: p.id, type: 'call', amount: legal.toCall });
+      this._pay(p, legal.toCall, this.currentBet);
+      this.log.push({ id: p.id, type: 'call', amount: legal.toCall, blind: p.blind });
     } else if (action.type === 'raise') {
       if (!legal.canRaise) throw new Error('raise not allowed');
       const to = Math.floor(Number(action.to));
       if (!(to >= legal.raiseMin && to <= legal.raiseMax)) throw new Error('bad raise amount');
-      this._pay(p, to - p.contrib);
+      this._pay(p, this.cost(p, to - p.level), to);
       this.currentBet = to;
       for (const o of this.players) if (o !== p) o.acted = false;
-      this.log.push({ id: p.id, type: 'raise', to });
+      this.log.push({ id: p.id, type: 'raise', to, blind: p.blind });
     } else {
       throw new Error('unknown action');
     }
@@ -213,20 +236,24 @@ class Hand {
     this.log.push({ id: p.id, type: 'fold' });
     const active = this.active;
     if (active.length === 1) return this._win(active[0], false);
-    if (active.every((x) => x.acted && x.contrib === this.currentBet)) this._showdown();
+    if (this._settled()) this._showdown();
   }
 
-  _pay(p, amount) {
+  _pay(p, amount, level) {
     p.stack -= amount;
     p.contrib += amount;
+    p.level = level;
     this.pot += amount;
+  }
+
+  _settled() {
+    return this.active.every((p) => p.acted && p.level === this.currentBet);
   }
 
   _advance() {
     const active = this.active;
     if (active.length === 1) return this._win(active[0], false);
-    const settled = active.every((p) => p.acted && p.contrib === this.currentBet);
-    if (settled) return this._showdown();
+    if (this._settled()) return this._showdown();
     do {
       this.turn = (this.turn + 1) % this.players.length;
     } while (this.players[this.turn].folded);
@@ -236,7 +263,7 @@ class Hand {
     const scored = this.active.map((p) => ({ p, score: scoreHand(p.cards, this.rules) }));
     const top = Math.max(...scored.map((x) => x.score.points));
     const winners = scored.filter((x) => x.score.points === top).map((x) => x.p);
-    const reveal = scored.map((x) => ({ id: x.p.id, cards: x.p.cards, ...x.score }));
+    const reveal = scored.map((x) => ({ id: x.p.id, cards: x.p.cards, blind: x.p.blind, ...x.score }));
     if (winners.length === 1) return this._win(winners[0], true, reveal);
     this.result = { type: 'svara', pot: this.pot, svaraIds: winners.map((w) => w.id), reveal, seed: this.seed };
   }
@@ -246,7 +273,7 @@ class Hand {
     this.result = { type: 'win', winnerId: winner.id, pot: this.pot, showdown, reveal, seed: this.seed };
   }
 
-  // What a given player is allowed to see.
+  // What a given player is allowed to see. A blind player does not get their own cards.
   view(playerId) {
     const revealed = new Map((this.result?.reveal || []).map((r) => [r.id, r]));
     return {
@@ -259,14 +286,16 @@ class Hand {
       turnId: this.currentPlayer()?.id ?? null,
       players: this.players.map((p) => {
         const r = revealed.get(p.id);
-        const mine = p.id === playerId;
+        const seesOwn = p.id === playerId && !p.blind;
         return {
           id: p.id,
           stack: p.stack,
           contrib: p.contrib,
+          level: p.level,
+          blind: p.blind,
           folded: p.folded,
-          cards: mine || r ? p.cards : null,
-          score: r ? { points: r.points, label: r.label } : mine ? pick(scoreHand(p.cards, this.rules)) : null,
+          cards: seesOwn || r ? p.cards : null,
+          score: r ? { points: r.points, label: r.label } : seesOwn ? pick(scoreHand(p.cards, this.rules)) : null,
         };
       }),
       legal: this.legalActions(playerId),
