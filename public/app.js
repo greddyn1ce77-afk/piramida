@@ -5,7 +5,7 @@
   const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
   const RANK = { J: 'В', Q: 'Д', K: 'К', A: 'Т' };
   const JOKER = '7C';
-  const CLIENT_VERSION = 2;
+  const CLIENT_VERSION = 3;
 
   const state = { user: null, devMode: false, screen: 'loader', lobby: null, table: null, clockOffset: 0, prevHandKey: null, raiseOpen: false };
   const startQ = new URLSearchParams(location.search);
@@ -210,7 +210,9 @@
         <div class="nm">${esc(s.name)}</div>
         <div class="st">${fmt(p ? p.stack : s.stack)}</div>
         <div class="cards">${cards}</div>
-        ${rv ? `<div class="tag">${esc(rv.label)}</div>` : p?.folded ? '<div class="tag">пас</div>'
+        ${rv ? `<div class="tag">${esc(rv.label)}</div>` : p?.folded ? `<div class="tag">${p.score ? esc(p.score.label) + ' · ' : ''}пас</div>`
+          : p?.score ? `<div class="tag">${esc(p.score.label)}</div>`
+          : p?.allIn ? '<div class="tag">ва-банк</div>'
           : p?.blind ? '<div class="tag blind">в темну</div>' : !p && t.phase === 'playing' ? '<div class="tag">чекає</div>' : ''}`;
       felt.appendChild(el);
     });
@@ -223,7 +225,9 @@
     else if (t.phase === 'countdown') status = t.svaraNext ? 'Свара! Нова роздача…' : 'Роздача…';
     else if (t.phase === 'playing') {
       const turnSeat = t.seats.find((s) => s.id === h.turnId);
-      status = h.turnId === me ? 'Ваш хід' : turnSeat ? `Хід: ${esc(turnSeat.name)}` : '';
+      status = (h.turnId === me ? 'Ваш хід' : turnSeat ? `Хід: ${esc(turnSeat.name)}` : '')
+        + `<div class="round-info">Коло ${h.circle} · ставка ${fmt(h.stake)}</div>`;
+      announceReveal(h);
     } else if (t.phase === 'result' && result) {
       status = result.type === 'svara' ? 'Свара!'
         : result.winnerId === me ? 'Ви забираєте банк' : `${esc(nameOf(result.winnerId))} забирає банк`;
@@ -261,8 +265,10 @@
     const legal = h?.legal;
     const myTurn = !!legal && t.phase === 'playing';
     $('actions').classList.toggle('waiting', !myTurn);
-    $('callBtn').textContent = legal ? `Підтримати ${fmt(legal.toCall)}` : 'Підтримати';
+    $('callBtn').textContent = !legal ? 'Підтримати' : legal.short ? `Ва-банк ${fmt(legal.callCost)}` : `Підтримати ${fmt(legal.callCost)}`;
     $('raiseBtn').disabled = !legal?.canRaise;
+    $('revealBtn').disabled = !legal?.canReveal;
+    $('revealBtn').textContent = legal?.canReveal ? `Вскритися ${fmt(legal.revealCost)}` : 'Вскритися';
     if (!myTurn) closeRaise();
     if (myTurn && newTurn(h)) haptic('warning');
 
@@ -295,7 +301,9 @@
     const me = state.table.meId;
     let title;
     if (r.type === 'svara') title = `Свара! Банк ${fmt(r.pot)} розіграють ще раз`;
-    else if (r.winnerId === me) title = `Ви виграли ${fmt(r.pot)}!`;
+    else if (r.payouts && r.payouts.length > 1) {
+      title = 'Банк поділено: ' + r.payouts.map((x) => `${esc(nameOf(x.id))} +${fmt(x.amount)}`).join(', ');
+    } else if (r.winnerId === me) title = `Ви виграли ${fmt(r.pot)}!`;
     else title = `${esc(nameOf(r.winnerId))} виграє ${fmt(r.pot)}`;
     $('resultTitle').innerHTML = title;
     const hands = (r.reveal || []).slice().sort((a, b) => b.points - a.points);
@@ -338,6 +346,22 @@
   // ---------- actions ----------
   $('foldBtn').addEventListener('click', () => { tap(); send({ t: 'act', type: 'fold' }); });
   $('callBtn').addEventListener('click', () => { tap(); send({ t: 'act', type: 'call' }); });
+  $('revealBtn').addEventListener('click', () => { tap(); send({ t: 'act', type: 'reveal' }); });
+
+  // announce the outcome of a mid-hand «вскриття»
+  let lastRevealKey = null;
+  function announceReveal(h) {
+    const r = h.lastReveal;
+    if (!r) return;
+    const key = h.seedHash + ':' + r.seq;
+    if (key === lastRevealKey) return;
+    lastRevealKey = key;
+    const me = state.table.meId;
+    const by = nameOf(r.byId), target = nameOf(r.targetId);
+    if (r.loserId === me) { toast('Ви вибуваєте: карти слабші'); haptic('error'); }
+    else if (r.byId === me || r.targetId === me) { toast(`Ви сильніші — ${r.loserId === r.byId ? by : target} вибуває`); haptic('success'); }
+    else toast(`${by} вскривається з ${target} — ${nameOf(r.loserId)} вибуває`);
+  }
   $('raiseBtn').addEventListener('click', () => { tap(); openRaise(); });
   $('raiseCancel').addEventListener('click', closeRaise);
   $('raiseConfirm').addEventListener('click', () => {
@@ -351,7 +375,7 @@
     const t = state.table;
     const me = t?.hand?.players.find((p) => p.id === t.meId);
     if (!me) return;
-    const cost = me.blind ? Math.ceil((to - me.level) / 2) : to - me.level;
+    const cost = me.blind ? Math.ceil(to / 2) : to;
     $('raiseCost').textContent = `Вам це коштує ${fmt(cost)}${me.blind ? ' (в темну — вдвічі дешевше)' : ''}`;
   }
   $('raiseRange').addEventListener('input', updateRaiseVal);

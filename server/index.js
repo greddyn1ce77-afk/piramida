@@ -16,7 +16,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const APP_SHORT_NAME = process.env.APP_SHORT_NAME || ''; // set if the Mini App was created via /newapp
 let botUsername = process.env.BOT_USERNAME || '';
 
-const MIN_CLIENT_VERSION = 2;
+const MIN_CLIENT_VERSION = 3;
 const PRIVATE_ANTES = [10, 50, 200];
 const MAX_PRIVATE_TABLES = 300;
 const PRIVATE_EMPTY_TTL_MS = 10 * 60 * 1000;

@@ -10,7 +10,7 @@ let botCounter = 0;
 
 class Table {
   constructor({ id, game = 'seka', name, ante, wallet, onChange, maxSeats = 6, turnMs = 25000, startDelayMs = 3000,
-    resultMs = 5000, svaraJoinMs = 9000, botDelayMs = [900, 1800], autoBots = true, isPrivate = false, code = null,
+    resultMs = 5000, svaraJoinMs = 9000, botDelayMs = [2500, 6000], autoBots = true, isPrivate = false, code = null,
     inviteLink = null, rand = Math.random }) {
     Object.assign(this, { id, game, name, ante, wallet, onChange, maxSeats, turnMs, startDelayMs, resultMs, svaraJoinMs,
       botDelayMs, autoBots, isPrivate, code, inviteLink, rand });

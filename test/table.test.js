@@ -31,7 +31,8 @@ test('table conserves chips over many random hands (incl. svara and leaving)', a
         acting = false;
         if (t.hand?.currentPlayer()?.id !== cur.id) return;
         try {
-          if (r < 0.15) t.act(cur.id, { type: 'fold' });
+          if (r < 0.12) t.act(cur.id, { type: 'fold' });
+          else if (r < 0.3 && legal.canReveal) t.act(cur.id, { type: 'reveal' });
           else if (r < 0.35 && legal.canRaise) t.act(cur.id, { type: 'raise', to: legal.raiseMin });
           else t.act(cur.id, { type: 'call' });
         } catch (e) { /* state moved on */ }

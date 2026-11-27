@@ -117,7 +117,10 @@ code { font-size: 10px; word-break: break-all; color: var(--text); }
 .me-timer > div { height: 100%; width: 0; background: var(--gold); }
 .me.folded .me-cards { opacity: .4; filter: grayscale(.6); }
 
-.actions { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 8px; margin-top: 12px; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.actions .btn { padding: 12px 8px; }
+.btn.reveal { border-color: rgba(214, 69, 69, .7); color: #ffb3b3; }
+.round-info { font-size: 11px; color: rgba(255, 255, 255, .6); margin-top: 2px; }
 .actions.waiting .btn { opacity: .35; pointer-events: none; }
 .raise-panel { margin-top: 12px; background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 12px;
   display: flex; flex-direction: column; gap: 10px; }
