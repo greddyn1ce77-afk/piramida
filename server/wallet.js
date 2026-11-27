@@ -8,6 +8,7 @@ const START_BALANCE = 1000;
 const BONUS_AMOUNT = 500;
 const BONUS_BELOW = 100;            // bonus only when nearly broke
 const BONUS_COOLDOWN_MS = 4 * 60 * 60 * 1000;
+const HISTORY_MAX = 50;
 
 class Wallet {
   constructor(file) {
@@ -46,6 +47,27 @@ class Wallet {
   give(id, amount) {
     this.get(id).balance += amount;
     this._save();
+  }
+
+  // finished hands: last HISTORY_MAX entries + running totals for the profile
+  recordHand(id, entry) {
+    const u = this.get(id);
+    u.history = u.history || [];
+    u.history.unshift(entry);
+    if (u.history.length > HISTORY_MAX) u.history.length = HISTORY_MAX;
+    const st = (u.stats = u.stats || { hands: 0, wins: 0, best: 0 });
+    st.hands++;
+    if (entry.delta > 0) st.wins++;
+    if (entry.delta > st.best) st.best = entry.delta;
+    this._save();
+  }
+
+  history(id) {
+    return this.get(id).history || [];
+  }
+
+  stats(id) {
+    return this.get(id).stats || { hands: 0, wins: 0, best: 0 };
   }
 
   bonusStatus(id, now = Date.now()) {

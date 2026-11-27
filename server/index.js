@@ -16,7 +16,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const APP_SHORT_NAME = process.env.APP_SHORT_NAME || ''; // set if the Mini App was created via /newapp
 let botUsername = process.env.BOT_USERNAME || '';
 
-const MIN_CLIENT_VERSION = 3;
+const MIN_CLIENT_VERSION = 4;
 const PRIVATE_ANTES = [10, 50, 200];
 const MAX_PRIVATE_TABLES = 300;
 const PRIVATE_EMPTY_TTL_MS = 10 * 60 * 1000;
@@ -48,6 +48,7 @@ function lobbyPayload(userId) {
     t: 'lobby',
     balance: wallet.balance(userId),
     bonus: wallet.bonusStatus(userId),
+    stats: wallet.stats(userId),
     tables: [...tables.values()].filter((t) => !t.isPrivate).map((t) => t.summary()),
   };
 }
@@ -55,7 +56,7 @@ function lobbyPayload(userId) {
 function broadcastTable(table) {
   for (const c of clients.values()) {
     if (c.tableId === table.id) {
-      send(c.ws, { t: 'table', table: table.view(c.user.id) });
+      send(c.ws, { t: 'table', table: table.view(c.user.id), balance: wallet.balance(c.user.id) });
     } else if (!c.tableId) {
       send(c.ws, lobbyPayload(c.user.id));
     }
@@ -116,7 +117,7 @@ function joinTable(c, t) {
   if (c.tableId && c.tableId !== t.id) leaveTable(c);
   t.join(c.user);
   c.tableId = t.id;
-  send(c.ws, { t: 'table', table: t.view(c.user.id) });
+  send(c.ws, { t: 'table', table: t.view(c.user.id), balance: wallet.balance(c.user.id) });
 }
 
 function currentTable(c) {
@@ -159,6 +160,8 @@ function handle(c, msg) {
       return currentTable(c).act(c.user.id, { type: msg.type, to: msg.to });
     case 'addBot':
       return currentTable(c).addBot();
+    case 'history':
+      return send(c.ws, { t: 'history', items: wallet.history(c.user.id), stats: wallet.stats(c.user.id) });
     case 'bonus':
       if (!wallet.claimBonus(c.user.id)) throw new Error('Бонус зараз недоступний');
       return send(c.ws, lobbyPayload(c.user.id));
@@ -229,7 +232,7 @@ wss.on('connection', (ws) => {
         // a cached old client: it can't show blind cards etc. — ask to reopen
         send(ws, { t: 'error', message: 'Вийшла нова версія гри. Закрийте її повністю і відкрийте знову.' });
       }
-      if (c.tableId) send(ws, { t: 'table', table: tables.get(c.tableId).view(user.id) });
+      if (c.tableId) send(ws, { t: 'table', table: tables.get(c.tableId).view(user.id), balance: wallet.balance(user.id) });
       else send(ws, lobbyPayload(user.id));
       return;
     }

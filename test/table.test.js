@@ -40,6 +40,22 @@ test('table conserves chips over many random hands (incl. svara and leaving)', a
     },
   });
 
+  // history: every finished hand's per-player deltas must sum to zero (all players are human here)
+  let historyBatches = 0;
+  const origRecord = table._recordHistory.bind(table);
+  table._recordHistory = (result, hand) => {
+    const batch = [];
+    const rec = wallet.recordHand.bind(wallet);
+    wallet.recordHand = (id, e) => { batch.push(e); rec(id, e); };
+    origRecord(result, hand);
+    wallet.recordHand = rec;
+    if (batch.length) {
+      historyBatches++;
+      assert.equal(batch.reduce((x, e) => x + e.delta, 0), 0, 'history deltas must net to zero');
+      assert.ok(batch.some((e) => e.won), 'someone won');
+    }
+  };
+
   const start = users.length * 1000;
   for (const u of users) table.join(u);
   const origFinish = table._finishResult.bind(table);
@@ -55,7 +71,8 @@ test('table conserves chips over many random hands (incl. svara and leaving)', a
 
   await new Promise((resolve) => {
     const check = setInterval(() => {
-      if (hands === 60) table.leave('d');         // someone walks away mid-session
+      if (hands === 60) table.leave('d');
+      if (hands === 199) assert.ok(historyBatches > 50, 'hands were recorded');         // someone walks away mid-session
       if (hands >= 200) { clearInterval(check); resolve(); }
     }, 5);
   });

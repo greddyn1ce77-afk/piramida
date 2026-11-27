@@ -5,9 +5,9 @@
   const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
   const RANK = { J: 'В', Q: 'Д', K: 'К', A: 'Т' };
   const JOKER = '7C';
-  const CLIENT_VERSION = 3;
+  const CLIENT_VERSION = 4;
 
-  const state = { user: null, devMode: false, screen: 'loader', lobby: null, table: null, clockOffset: 0, prevHandKey: null, raiseOpen: false };
+  const state = { user: null, devMode: false, screen: 'loader', tab: 'lobby', lobby: null, table: null, history: null, clockOffset: 0, prevHandKey: null, raiseOpen: false };
   const startQ = new URLSearchParams(location.search);
   state.startCode = tg?.initDataUnsafe?.start_param || startQ.get('table') || null; // invite link → private table
   let ws = null;
@@ -17,7 +17,7 @@
   if (tg) {
     tg.ready();
     tg.expand();
-    try { tg.setHeaderColor('#0f1a14'); tg.setBackgroundColor('#0f1a14'); } catch {}
+    try { tg.setHeaderColor('#000000'); tg.setBackgroundColor('#000000'); tg.setBottomBarColor?.('#000000'); } catch {}
     tg.BackButton.onClick(() => leaveTable());
   }
   const haptic = (kind) => { try { tg?.HapticFeedback?.notificationOccurred(kind); } catch {} };
@@ -36,10 +36,6 @@
     return `<div class="card ${red} ${joker} ${cls}"><span class="r">${rr}</span><span class="s">${SUIT[s]}</span><span class="pip">${SUIT[s]}</span></div>`;
   }
 
-  function hydrateStaticCards() {
-    document.querySelectorAll('[data-c]').forEach((el) => { el.outerHTML = cardHTML(el.dataset.c, 'big'); });
-  }
-
   let toastTimer;
   function toast(msg) {
     const t = $('toast');
@@ -49,20 +45,36 @@
     toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
   }
 
+  const TABS = ['lobby', 'history', 'profile'];
   function show(screen) {
     state.screen = screen;
+    if (TABS.includes(screen)) state.tab = screen;
     $('loader').classList.toggle('hidden', screen !== 'loader');
-    $('lobby').classList.toggle('hidden', screen !== 'lobby');
-    $('table').classList.toggle('hidden', screen !== 'table');
+    for (const id of [...TABS, 'table']) $(id).classList.toggle('hidden', screen !== id);
     const atTable = screen === 'table';
+    $('topbar').classList.toggle('hidden', !atTable);
+    $('tabbar').classList.toggle('hidden', !TABS.includes(screen));
+    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === screen));
     $('backBtn').classList.toggle('hidden', !atTable || !!tg?.initData);
     if (tg?.initData) atTable ? tg.BackButton.show() : tg.BackButton.hide();
     if (!atTable) $('result').classList.add('hidden');
+    if (atTable) closeSheets();
   }
 
   function setBalance(n) {
-    $('balance').innerHTML = `${fmt(n)} <span class="chip-ico"></span>`;
+    document.querySelectorAll('.js-balance').forEach((el) => { el.textContent = fmt(n); });
   }
+
+  // ---------- tabs ----------
+  $('tabbar').addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-tab]')?.dataset.tab;
+    if (!tab || tab === state.screen) return;
+    tap();
+    if (tab === 'history') send({ t: 'history' });
+    if (tab === 'profile') renderProfile();
+    show(tab);
+    window.scrollTo(0, 0);
+  });
 
   // ---------- connection ----------
   function devIdentity() {
@@ -111,7 +123,8 @@
         state.table = null;
         setBalance(m.balance);
         renderLobby();
-        show('lobby');
+        renderProfile();
+        if (!TABS.includes(state.screen)) show(state.tab);
         if (state.startCode) {
           send({ t: 'joinCode', code: state.startCode });
           state.startCode = null;
@@ -120,8 +133,13 @@
       case 'table':
         state.clockOffset = m.table.serverNow - Date.now();
         state.table = m.table;
+        if (m.balance != null) setBalance(m.balance);
         renderTable();
         show('table');
+        break;
+      case 'history':
+        state.history = m;
+        renderHistory();
         break;
       case 'error':
         toast(m.message);
@@ -131,24 +149,122 @@
   }
 
   // ---------- lobby ----------
+  function seatDots(n, max) {
+    return `<span class="dots">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+  }
+
   function renderLobby() {
     const l = state.lobby;
     $('tableList').innerHTML = l.tables.map((t) => `
       <div class="tcard">
+        <div class="t-ico">${fmt(t.ante)}</div>
         <div class="tinfo">
           <div class="tname">${esc(t.name)}</div>
-          <div class="tmeta">Анте ${fmt(t.ante)} · вхід ${fmt(t.ante * 50)} · ${t.players}/${t.maxSeats} за столом</div>
+          <div class="tmeta">Анте ${fmt(t.ante)} · вхід ${fmt(t.ante * 50)} ${seatDots(t.players, t.maxSeats)}</div>
         </div>
-        <button class="btn gold small" data-join="${t.id}" ${l.balance < t.ante * 2 ? 'disabled' : ''}>Сісти</button>
+        <button class="btn gold sm" data-join="${t.id}" ${l.balance < t.ante * 2 ? 'disabled' : ''}>Сісти</button>
       </div>`).join('');
+    renderBonus($('bonusBtn'), $('bonusNote'));
+    $('bonusLine').classList.toggle('hidden', $('bonusBtn').classList.contains('hidden') && $('bonusNote').classList.contains('hidden'));
+  }
+
+  function renderBonus(btn, note) {
+    const l = state.lobby;
+    if (!l) return;
     const b = l.bonus;
-    $('bonusBtn').classList.toggle('hidden', !b.available);
-    $('bonusBtn').textContent = `Отримати бонус +${fmt(b.amount)}`;
-    const note = $('bonusNote');
+    btn.classList.toggle('hidden', !b.available);
+    btn.textContent = `Отримати бонус +${fmt(b.amount)}`;
     if (!b.available && l.balance < b.below && b.waitMs > 0) {
       note.textContent = `Наступний бонус через ${Math.ceil(b.waitMs / 60000)} хв`;
       note.classList.remove('hidden');
     } else note.classList.add('hidden');
+  }
+
+  // quick play: the cheapest public table the balance allows
+  $('quickPlay').addEventListener('click', () => {
+    const l = state.lobby;
+    if (!l) return;
+    const ok = l.tables.filter((t) => l.balance >= t.ante * 2 && t.players < t.maxSeats).sort((a, b) => a.ante - b.ante);
+    if (!ok.length) return toast(l.bonus.available ? 'Замало фішок — заберіть бонус' : 'Замало фішок для гри');
+    tap();
+    send({ t: 'join', tableId: ok[0].id });
+  });
+
+  // ---------- history ----------
+  const GAME_NAMES = { seka: 'Сєка' };
+  function statTiles(st) {
+    const rate = st.hands ? Math.round((st.wins / st.hands) * 100) : 0;
+    return { hands: fmt(st.hands), wins: fmt(st.wins), rate: `${rate}%`, best: st.best > 0 ? '+' + fmt(st.best) : '—' };
+  }
+  function dayLabel(ts) {
+    const d = new Date(ts), now = new Date();
+    const y = new Date(now); y.setDate(now.getDate() - 1);
+    if (d.toDateString() === now.toDateString()) return 'Сьогодні';
+    if (d.toDateString() === y.toDateString()) return 'Вчора';
+    return d.toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' });
+  }
+  function renderHistory() {
+    const h = state.history;
+    if (!h) return;
+    const st = statTiles(h.stats);
+    $('histStats').innerHTML = `
+      <div class="stat"><div class="v">${st.hands}</div><div class="k">Роздач</div></div>
+      <div class="stat"><div class="v">${st.wins}</div><div class="k">Виграно</div></div>
+      <div class="stat"><div class="v">${st.best}</div><div class="k">Найбільший виграш</div></div>`;
+    if (!h.items.length) {
+      $('histList').innerHTML = `<div class="empty"><svg><use href="#i-mark"/></svg>
+        <div>Тут з'являться ваші роздачі</div><button class="btn gold sm" id="histToLobby">До столів</button></div>`;
+      $('histToLobby').onclick = () => show('lobby');
+      return;
+    }
+    let lastDay = '';
+    $('histList').innerHTML = h.items.map((e) => {
+      const day = dayLabel(e.ts);
+      const head = day !== lastDay ? `<div class="hist-day">${day}</div>` : '';
+      lastDay = day;
+      const time = new Date(e.ts).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+      const cls = e.delta > 0 ? 'win' : e.delta < 0 ? 'loss' : '';
+      const where = e.private ? 'Приватний стіл' : e.table;
+      const sub = [time, `анте ${fmt(e.ante)}`, e.folded ? 'пас' : e.combo ? esc(e.combo) : ''].filter(Boolean).join(' · ');
+      return `${head}<div class="hrow ${cls}">
+        <div class="h-ico">${e.delta > 0 ? '♛' : e.folded ? '✕' : '♠'}</div>
+        <div class="h-main"><div class="h-title">${esc(GAME_NAMES[e.game] || e.game)} · ${esc(where)}</div><div class="h-sub">${sub}</div></div>
+        <div class="h-delta">${e.delta > 0 ? '+' : e.delta < 0 ? '−' : ''}${fmt(Math.abs(e.delta))}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // ---------- profile ----------
+  function renderProfile() {
+    const name = state.user?.name || tg?.initDataUnsafe?.user?.first_name || 'Гравець';
+    $('profName').textContent = name;
+    const photo = tg?.initDataUnsafe?.user?.photo_url;
+    const ava = $('profAva');
+    if (photo) { ava.style.backgroundImage = `url("${photo.replace(/"/g, '')}")`; ava.textContent = ''; }
+    else ava.textContent = name.trim()[0]?.toUpperCase() || '?';
+    const st = statTiles(state.lobby?.stats || { hands: 0, wins: 0, best: 0 });
+    $('profStats').innerHTML = `
+      <div class="stat"><div class="v">${st.hands}</div><div class="k">Зіграно роздач</div></div>
+      <div class="stat"><div class="v">${st.wins}</div><div class="k">Перемог</div></div>
+      <div class="stat"><div class="v">${st.rate}</div><div class="k">Відсоток перемог</div></div>
+      <div class="stat"><div class="v">${st.best}</div><div class="k">Найбільший виграш</div></div>`;
+    renderBonus($('profBonusBtn'), $('profBonusNote'));
+  }
+  $('profBonusBtn').addEventListener('click', () => { tap(); send({ t: 'bonus' }); });
+
+  // ---------- private-table sheets ----------
+  function closeSheets() {
+    $('createSheet').classList.add('hidden');
+    $('joinSheet').classList.add('hidden');
+  }
+  $('tileCreate').addEventListener('click', () => { tap(); $('createSheet').classList.remove('hidden'); });
+  $('tileJoin').addEventListener('click', () => {
+    tap();
+    $('joinSheet').classList.remove('hidden');
+    setTimeout(() => $('codeInput').focus(), 250);
+  });
+  for (const id of ['createSheet', 'joinSheet']) {
+    $(id).addEventListener('click', (e) => { if (e.target.id === id) closeSheets(); });
   }
 
   $('tableList').addEventListener('click', (e) => {
@@ -254,6 +370,8 @@
       $('meScore').classList.add('hidden');
     }
     $('blindRow').classList.toggle('hidden', !(isBlind && !mp.folded && t.phase === 'playing'));
+
+    $('tableTitle').textContent = t.private ? `Приватний стіл · анте ${fmt(t.ante)}` : `${t.name} · анте ${fmt(t.ante)}`;
 
     // private table: code + invite
     $('invite').classList.toggle('hidden', !t.private);
@@ -481,6 +599,5 @@
     } catch { /* user cancelled */ }
   });
 
-  hydrateStaticCards();
   connect();
 })();

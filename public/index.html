@@ -3,48 +3,134 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
   <title>Піраміда</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preload" href="fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- shared icons & art -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-mark" viewBox="190 280 925 430">
+        <g fill="none" stroke="currentColor" stroke-width="16">
+          <path d="M203 678 L463 383 L713 670"/><path d="M527 445 L681 296 L962 665"/><path d="M681 296 L561 487"/>
+          <path d="M832 487 L896 431 L1103 690"/><path d="M896 431 L852 515"/>
+          <path d="M240 698 H466 M578 698 H779 M936 698 H1048"/>
+        </g>
+      </symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></g></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6z" stroke-linejoin="round"/></g></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 5 8 12l7 7"/></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7"/></g></symbol>
+      <linearGradient id="cardFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1a17"/><stop offset="1" stop-color="#0b0b0a"/></linearGradient>
+      <linearGradient id="goldG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6DFA8"/><stop offset="1" stop-color="#B8904F"/></linearGradient>
+      <g id="heroCard"><rect width="92" height="128" rx="9" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="2"/><rect x="6" y="6" width="80" height="116" rx="5" fill="none" stroke="#EDCF92" stroke-opacity=".25"/></g>
+    </defs>
+  </svg>
+
   <div id="app">
-    <header class="topbar">
-      <button id="backBtn" class="icon-btn hidden" aria-label="Назад">‹</button>
-      <div class="brand">Піраміда</div>
-      <div class="balance" id="balance" title="Ваш баланс фішок">— <span class="chip-ico"></span></div>
+    <!-- TOP BAR (table only) -->
+    <header class="topbar hidden" id="topbar">
+      <button id="backBtn" class="icon-btn" aria-label="Назад"><svg><use href="#i-back"/></svg></button>
+      <div class="tb-title">
+        <svg class="tb-mark"><use href="#i-mark"/></svg>
+        <span id="tableTitle">Сєка</span>
+      </div>
+      <div class="pill-sm"><span class="chip"></span><b class="js-balance">—</b></div>
     </header>
 
     <!-- LOBBY -->
-    <main id="lobby" class="screen hidden">
-      <section class="hero">
-        <div class="hero-cards">
-          <div class="card big" data-c="AS"></div><div class="card big" data-c="KS"></div><div class="card big" data-c="7C"></div>
-        </div>
-        <p class="hero-sub">Гра на ігрові фішки. Справжні гроші не використовуються.</p>
-        <button id="bonusBtn" class="btn gold hidden">Отримати бонус</button>
-        <p id="bonusNote" class="muted small hidden"></p>
-      </section>
+    <main id="lobby" class="screen tabbed hidden">
+      <div class="logo-wrap"><img class="logo" src="img/logo.svg" alt="PIRAMIDA"></div>
 
-      <h2 class="section-title">Сєка</h2>
-      <div id="tableList" class="table-list"></div>
-
-      <h2 class="section-title">Приватний стіл</h2>
-      <div class="private-box">
-        <p class="small muted">Створіть стіл і надішліть друзям посилання. Ботів там немає, тільки ті, кого ви запросите.</p>
-        <div class="seg" id="privAnte">
-          <button class="seg-btn active" data-ante="10">Анте 10</button>
-          <button class="seg-btn" data-ante="50">Анте 50</button>
-          <button class="seg-btn" data-ante="200">Анте 200</button>
-        </div>
-        <button class="btn gold" id="createPrivBtn">Створити стіл</button>
-        <div class="code-row">
-          <input id="codeInput" maxlength="8" placeholder="Код столу" autocapitalize="characters" autocomplete="off">
-          <button class="btn" id="joinCodeBtn">Увійти</button>
-        </div>
+      <div class="balance-pill">
+        <span class="bp-label">Демо-баланс</span>
+        <span class="bp-sep"></span>
+        <span class="chip lg"></span>
+        <b class="js-balance">—</b>
+      </div>
+      <div class="bonus-line hidden" id="bonusLine">
+        <button id="bonusBtn" class="btn gold sm hidden">Отримати бонус</button>
+        <span id="bonusNote" class="muted xs hidden"></span>
       </div>
 
-      <details class="rules">
+      <section class="hero-card">
+        <div class="hero-text">
+          <h2>Сєка</h2>
+          <p class="hero-meta">3 карти · до 6 гравців</p>
+          <button class="btn gold" id="quickPlay">Грати демо</button>
+        </div>
+        <svg class="hero-art" viewBox="0 0 260 220" aria-hidden="true">
+          <defs>
+            <radialGradient id="glow" cx="60%" cy="45%" r="60%"><stop offset="0" stop-color="#EDCF92" stop-opacity=".28"/><stop offset="1" stop-color="#EDCF92" stop-opacity="0"/></radialGradient>
+          </defs>
+          <rect width="260" height="220" fill="url(#glow)"/>
+          <g transform="translate(58 70) rotate(-16)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+          <g transform="translate(112 46) rotate(2)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">K</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+          <g transform="translate(168 52) rotate(18)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">7</text><text x="14" y="56" class="ha-s">♣</text><text x="46" y="98" class="ha-big">♣</text><text x="72" y="24" class="ha-star">★</text></g>
+          <g transform="translate(36 176)"><ellipse cx="22" cy="10" rx="22" ry="8" fill="#0d0d0d" stroke="url(#goldG)" stroke-width="2"/><ellipse cx="22" cy="4" rx="22" ry="8" fill="#141414" stroke="url(#goldG)" stroke-width="2"/><ellipse cx="22" cy="4" rx="11" ry="4" fill="none" stroke="#EDCF92" stroke-opacity=".6" stroke-dasharray="3 3"/></g>
+        </svg>
+      </section>
+
+      <h2 class="h-section">Столи</h2>
+      <div id="tableList" class="table-list"></div>
+
+      <h2 class="h-section">Приватний стіл</h2>
+      <div class="tile-grid">
+        <button class="tile" id="tileCreate">
+          <span class="tile-title">Створити стіл</span>
+          <span class="tile-sub">Друзі за посиланням</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g transform="translate(34 30) rotate(-14)"><rect width="56" height="80" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="8" y="22" class="ta-r">A</text><text x="30" y="62" class="ta-big">♠</text></g>
+            <g transform="translate(74 22) rotate(10)"><rect width="56" height="80" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="8" y="22" class="ta-r">K</text><text x="30" y="62" class="ta-big">♠</text></g>
+          </svg>
+        </button>
+        <button class="tile" id="tileJoin">
+          <span class="tile-title">Увійти за кодом</span>
+          <span class="tile-sub">Якщо вас запросили</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g fill="#121212" stroke="url(#goldG)" stroke-width="1.6">
+              <ellipse cx="62" cy="96" rx="30" ry="10"/><path d="M32 96v-8h60v8" stroke="none"/><ellipse cx="62" cy="88" rx="30" ry="10"/>
+              <ellipse cx="62" cy="80" rx="30" ry="10"/><ellipse cx="62" cy="72" rx="30" ry="10"/>
+              <ellipse cx="108" cy="98" rx="26" ry="9"/><ellipse cx="108" cy="90" rx="26" ry="9"/>
+            </g>
+            <ellipse cx="62" cy="72" rx="15" ry="5" fill="none" stroke="#EDCF92" stroke-opacity=".7" stroke-dasharray="4 3"/>
+            <ellipse cx="108" cy="90" rx="13" ry="4.5" fill="none" stroke="#EDCF92" stroke-opacity=".7" stroke-dasharray="4 3"/>
+          </svg>
+        </button>
+      </div>
+    </main>
+
+    <!-- HISTORY -->
+    <main id="history" class="screen tabbed hidden">
+      <h1 class="h-page">Історія</h1>
+      <div class="stats-row" id="histStats"></div>
+      <div id="histList" class="hist-list"></div>
+    </main>
+
+    <!-- PROFILE -->
+    <main id="profile" class="screen tabbed hidden">
+      <div class="prof-head">
+        <div class="prof-ava" id="profAva"></div>
+        <div>
+          <div class="prof-name" id="profName"></div>
+          <div class="muted xs">Демо-рахунок · гра на ігрові фішки</div>
+        </div>
+      </div>
+      <div class="balance-pill">
+        <span class="bp-label">Демо-баланс</span>
+        <span class="bp-sep"></span>
+        <span class="chip lg"></span>
+        <b class="js-balance">—</b>
+      </div>
+      <div class="stats-grid" id="profStats"></div>
+      <button id="profBonusBtn" class="btn gold block hidden">Отримати бонус</button>
+      <p id="profBonusNote" class="muted xs center-t hidden"></p>
+
+      <details class="panel" id="rulesBox">
         <summary>Правила сєки</summary>
         <ul>
           <li>Колода з 36 карт, кожному по 3 карти.</li>
@@ -54,15 +140,20 @@
           <li>Кожен ставить анте. Далі гра йде по колу, доки не залишиться один гравець. На своєму ході: <b>Пас</b>, <b>Підтримати</b> (поставити поточну ставку ще раз), <b>Підняти</b> (поставити більше) або <b>Вскритися</b>: поставити ставку і порівняти карти з попереднім гравцем. Порівнює сервер, карти ніхто не бачить. Слабший вибуває, при рівних очках вибуває той, хто вскривався.</li>
           <li>Граєте <b>в темну</b> (не дивлячись у карти): усі ставки вдвічі дешевші.</li>
           <li>Якщо двоє останніх вскрилися з однаковими очками — <b>свара</b>: банк лишається, вони отримують нові карти. Інші можуть підсісти, доплативши половину банку.</li>
-          <li>Чесність: до роздачі показується хеш колоди, після — ключ, за яким можна перевірити тасування.</li>
         </ul>
       </details>
+      <details class="panel">
+        <summary>Чесна гра</summary>
+        <p class="small muted">Перед кожною роздачею сервер показує хеш колоди. Після роздачі відкривається ключ: sha256(ключ) має дорівнювати хешу, а з ключа відновлюється порядок карт (HMAC-SHA256 + Fisher–Yates). Так видно, що колоду не підмінили під час гри.</p>
+      </details>
+      <p class="muted xs center-t">Справжні гроші не використовуються.</p>
     </main>
 
     <!-- TABLE -->
     <main id="table" class="screen hidden">
       <div class="felt-wrap">
         <div class="felt" id="felt">
+          <svg class="felt-mark"><use href="#i-mark"/></svg>
           <div class="center">
             <div class="pot-label">Банк</div>
             <div class="pot" id="pot">0</div>
@@ -78,8 +169,8 @@
         </div>
         <div class="me-cards" id="meCards"></div>
         <div class="blind-row hidden" id="blindRow">
-          <span class="small">Граєте <b>в темну</b>: ваші ставки вдвічі дешевші</span>
-          <button class="btn small gold" id="lookBtn">Подивитися карти</button>
+          <span class="small">Граєте <b>в темну</b>: ставки вдвічі дешевші</span>
+          <button class="btn sm gold" id="lookBtn">Подивитися карти</button>
         </div>
         <div class="me-score" id="meScore"></div>
         <div class="me-timer"><div id="meTimerBar"></div></div>
@@ -88,7 +179,7 @@
       <section class="actions" id="actions">
         <button class="btn ghost" id="foldBtn">Пас</button>
         <button class="btn ghost reveal" id="revealBtn">Вскритися</button>
-        <button class="btn" id="callBtn">Підтримати</button>
+        <button class="btn dark" id="callBtn">Підтримати</button>
         <button class="btn gold" id="raiseBtn">Підняти</button>
       </section>
 
@@ -100,9 +191,9 @@
         <div class="small muted" id="raiseCost"></div>
         <input type="range" id="raiseRange" min="0" max="100" step="10">
         <div class="raise-quick">
-          <button class="btn small ghost" data-q="min">Мін</button>
-          <button class="btn small ghost" data-q="half">½</button>
-          <button class="btn small ghost" data-q="max">Макс</button>
+          <button class="btn sm ghost" data-q="min">Мін</button>
+          <button class="btn sm ghost" data-q="half">½</button>
+          <button class="btn sm ghost" data-q="max">Макс</button>
         </div>
         <div class="raise-row">
           <button class="btn ghost" id="raiseCancel">Скасувати</button>
@@ -116,15 +207,44 @@
       </section>
 
       <section class="invite hidden" id="invite">
-        <div><div class="small muted">Код столу</div><div class="code" id="tableCode"></div></div>
-        <button class="btn small gold" id="inviteBtn">Запросити друзів</button>
+        <div><div class="xs muted">Код столу</div><div class="code" id="tableCode"></div></div>
+        <button class="btn sm gold" id="inviteBtn"><svg class="ico"><use href="#i-share"/></svg>Запросити</button>
       </section>
 
       <section class="table-tools" id="tools">
-        <button class="btn small ghost" id="addBotBtn">+ Бот</button>
-        <button class="btn small ghost" id="leaveBtn">Вийти зі столу</button>
+        <button class="btn sm ghost" id="addBotBtn">+ Бот</button>
+        <button class="btn sm ghost" id="leaveBtn">Вийти зі столу</button>
       </section>
     </main>
+
+    <!-- BOTTOM NAV -->
+    <nav class="tabbar hidden" id="tabbar">
+      <button class="tab active" data-tab="lobby"><svg><use href="#i-home"/></svg><span>Лобі</span></button>
+      <button class="tab" data-tab="history"><svg><use href="#i-clock"/></svg><span>Історія</span></button>
+      <button class="tab" data-tab="profile"><svg><use href="#i-user"/></svg><span>Профіль</span></button>
+    </nav>
+
+    <!-- PRIVATE TABLE SHEETS -->
+    <div class="overlay hidden" id="createSheet">
+      <div class="sheet">
+        <h3>Новий приватний стіл</h3>
+        <p class="small muted center-t">Ботів не буде, тільки ті, кого ви запросите.</p>
+        <div class="seg" id="privAnte">
+          <button class="seg-btn active" data-ante="10">Анте 10</button>
+          <button class="seg-btn" data-ante="50">Анте 50</button>
+          <button class="seg-btn" data-ante="200">Анте 200</button>
+        </div>
+        <button class="btn gold block" id="createPrivBtn">Створити стіл</button>
+      </div>
+    </div>
+    <div class="overlay hidden" id="joinSheet">
+      <div class="sheet">
+        <h3>Увійти за кодом</h3>
+        <p class="small muted center-t">Код є в запрошенні від друга.</p>
+        <input id="codeInput" class="code-input" maxlength="8" placeholder="КОД" autocapitalize="characters" autocomplete="off">
+        <button class="btn gold block" id="joinCodeBtn">Увійти</button>
+      </div>
+    </div>
 
     <!-- RESULT -->
     <div class="overlay hidden" id="result">
@@ -144,7 +264,11 @@
       </div>
     </div>
 
-    <div class="loader" id="loader"><div class="spinner"></div><p id="loaderText">Підключення…</p></div>
+    <div class="loader" id="loader">
+      <img class="loader-logo" src="img/logo.svg" alt="">
+      <div class="spinner"></div>
+      <p id="loaderText">Підключення…</p>
+    </div>
     <div class="toast hidden" id="toast"></div>
   </div>
   <script src="app.js"></script>

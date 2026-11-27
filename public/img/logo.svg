@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="150 270 980 630" fill="none" stroke="#EDCF92" stroke-width="8" stroke-linecap="butt" stroke-linejoin="miter">
+  <title>PIRAMIDA</title>
+  <!-- pyramids -->
+  <path d="M203 678 L463 383 L713 670"/>
+  <path d="M527 445 L681 296 L962 665"/>
+  <path d="M681 296 L561 487"/>
+  <path d="M832 487 L896 431 L1103 690"/>
+  <path d="M896 431 L852 515"/>
+  <!-- ground lines -->
+  <path d="M240 698 H466 M578 698 H779 M936 698 H1048"/>
+  <!-- wordmark -->
+  <path d="M176 878 V788 H210 A24 24 0 0 1 210 836 H176"/>
+  <path d="M306 788 V878"/>
+  <path d="M378 878 V788 H412 A24 24 0 0 1 412 836 H378 M406 836 L442 878"/>
+  <path d="M496 878 L543 788 L590 878"/>
+  <path d="M648 878 V788 L695 858 L742 788 V878"/>
+  <path d="M817 788 V878"/>
+  <path d="M890 788 V878 H920 A45 45 0 0 0 920 788 Z"/>
+  <path d="M1012 878 L1059 788 L1106 878"/>
+</svg>

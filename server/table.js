@@ -1,6 +1,6 @@
 // A table: seats, hand lifecycle, timers, bots, «свара» re-deals.
 'use strict';
-const { Hand } = require('./engine');
+const { Hand, scoreHand } = require('./engine');
 const { botDecision, botBlindDecision, botWantsToLook, BOT_NAMES } = require('./bot');
 
 const BUY_IN_ANTES = 50;     // buy-in = 50 antes
@@ -22,6 +22,8 @@ class Table {
     this.timer = null;
     this.deadline = null;
     this.lastResult = null;
+    this.leftStacks = new Map(); // stacks of players who left mid svara chain
+    this.handStart = null;  // Map id → stack before the hand (kept through svara re-deals) for history
   }
 
   get humans() {
@@ -96,6 +98,7 @@ class Table {
   joinSvara(userId) {
     if (!this.canJoinSvara(userId)) throw new Error('Зараз не можна увійти в свару');
     const seat = this.seatOf(userId);
+    if (!seat.isBot && this.handStart && !this.handStart.has(userId)) this.handStart.set(userId, seat.stack);
     seat.stack -= this.svara.joinCost;
     this.svara.pot += this.svara.joinCost;
     this.svara.ids.push(userId);
@@ -110,6 +113,7 @@ class Table {
 
   _removeLeavers() {
     for (const s of this.seats.filter((x) => x.leaving)) {
+      if (!s.isBot && this.handStart?.has(s.id)) this.leftStacks.set(s.id, s.stack);
       if (!s.isBot) this.wallet.give(s.id, s.stack);
     }
     this.seats = this.seats.filter((s) => !s.leaving);
@@ -150,6 +154,7 @@ class Table {
       if (players.length === 1) {
         players[0].stack += pot; // other svara players left — remaining one takes the pot
         this.lastResult = { type: 'win', winnerId: players[0].id, pot, showdown: false, reveal: [] };
+        this._recordHistory(this.lastResult, null);
         return this._finishResult();
       }
       if (players.length === 0) return this._toWaiting();
@@ -162,6 +167,7 @@ class Table {
       if (players.length < 2) return this._toWaiting();
       this.dealer = (this.dealer + 1) % players.length;
       players = [...players.slice(this.dealer), ...players.slice(0, this.dealer)];
+      this.handStart = new Map(players.filter((s) => !s.isBot).map((s) => [s.id, s.stack]));
     }
     this.hand = new Hand({ seats: players.map((s) => ({ id: s.id, name: s.name, stack: s.stack })), ante: this.ante, ...opts });
     for (const s of players) if (s.isBot && this.rand() < 0.7) this.hand.look(s.id);
@@ -188,7 +194,7 @@ class Table {
       if (h.result.type === 'svara') {
         this.svara = { ids: [...h.result.svaraIds], origIds: [...h.result.svaraIds], pot: h.result.pot,
           joinCost: Math.ceil(h.result.pot / 2) };
-      }
+      } else this._recordHistory(h.result, h);
       return this._finishResult();
     }
     const cur = h.currentPlayer();
@@ -220,6 +226,24 @@ class Table {
     this._changed();
   }
 
+  // one history line per finished hand (a svara chain counts as one hand) for every human who played it
+  _recordHistory(result, hand) {
+    if (!this.handStart || typeof this.wallet.recordHand !== 'function') return;
+    for (const [id, before] of this.handStart) {
+      const seat = this.seatOf(id);
+      const hp = hand?.players.find((p) => p.id === id);
+      const after = seat ? seat.stack : this.leftStacks.get(id) ?? before;
+      const payout = (result.payouts || []).find((x) => x.id === id);
+      const won = payout ? payout.amount > 0 : result.winnerId === id;
+      let combo = null;
+      if (hp?.cards) { try { combo = scoreHand(hp.cards, hand.rules).label; } catch { /* ignore */ } }
+      this.wallet.recordHand(id, { ts: Date.now(), game: this.game, table: this.name, private: this.isPrivate,
+        ante: this.ante, delta: after - before, won, folded: !!hp?.folded, combo });
+    }
+    this.handStart = null;
+    this.leftStacks.clear();
+  }
+
   _finishResult() {
     this.phase = 'result';
     if (this.svara) {
@@ -232,7 +256,11 @@ class Table {
       this.hand = null;
       // top up humans who ran low, from their wallet
       for (const s of this.humans) {
-        if (!s.leaving && s.stack < this.ante * MIN_ANTES) s.stack += this.wallet.take(s.id, this.ante * BUY_IN_ANTES - s.stack);
+        if (!s.leaving && s.stack < this.ante * MIN_ANTES) {
+          const add = this.wallet.take(s.id, this.ante * BUY_IN_ANTES - s.stack);
+          s.stack += add;
+          if (this.handStart?.has(s.id)) this.handStart.set(s.id, this.handStart.get(s.id) + add); // a top-up isn't a win
+        }
       }
       this._removeLeavers();
       if (this.svara) {
