@@ -115,8 +115,9 @@ function scoreHand(cards, rules = DEFAULT_RULES) {
 //      - «Підтримати» — put in the current stake again,
 //      - «Підняти» — put in more, which becomes the new stake,
 //      - «Вскритися» — pay the stake and compare cards with the previous player still in the hand:
-//        the weaker hand is out (on a tie the one who asked loses). With only two players left this is
-//        the final showdown, and a tie there is a «свара».
+//        the server compares, the weaker hand is out (on a tie the one who asked loses) and nobody sees
+//        the other's cards. With only two players left this is the final showdown: both hands are shown
+//        to everyone, and a tie there is a «свара».
 //    There is no automatic showdown: the hand goes on until one player is left;
 //  * «в темну»: a player who has not looked at their cards pays HALF. The server does not send a blind
 //    player their own cards until they look;
@@ -152,7 +153,6 @@ class Hand {
       folded: false,
       allIn: false,
       acted: false,
-      shownTo: new Set(), // players who saw these cards in a «вскриття»
     }));
 
     if (!isSvara) {
@@ -282,12 +282,10 @@ class Hand {
   }
 
   _reveal(a, b) {
+    // Online, nobody is shown the other's cards in a mid-hand «вскриття»: the player who drops out
+    // could pass them on to a friend still at the table. The server compares and announces who is out.
     const sa = scoreHand(a.cards, this.rules);
     const sb = scoreHand(b.cards, this.rules);
-    a.shownTo.add(b.id);
-    b.shownTo.add(a.id);
-    a.blind = false;
-    b.blind = false;
     const nf = this.active;
     if (nf.length === 2) {
       // final showdown between the last two
@@ -393,7 +391,7 @@ class Hand {
       lastReveal: this.lastReveal,
       players: this.players.map((p) => {
         const r = revealed.get(p.id);
-        const visible = (p.id === playerId && !p.blind) || p.shownTo.has(playerId) || !!r;
+        const visible = (p.id === playerId && !p.blind) || !!r;
         return {
           id: p.id,
           stack: p.stack,

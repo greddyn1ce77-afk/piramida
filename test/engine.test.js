@@ -115,7 +115,7 @@ test('tie in the final reveal → svara', () => {
   assert.equal(chips(h), 2000);
 });
 
-test('reveal with three players: loser is out, cards shown only to the two, hand continues', () => {
+test('reveal with three players: loser is out, nobody sees anyone else\'s cards, hand continues', () => {
   const seed = seedWhere(3, ([a, b]) => a > b);
   const h = open({ seats: seats(3), seed });
   h.act('p0', { type: 'call' });
@@ -123,9 +123,9 @@ test('reveal with three players: loser is out, cards shown only to the two, hand
   assert.equal(h.finished, false);
   assert.equal(h.players[1].folded, true);
   assert.equal(h.lastReveal.loserId, 'p1');
-  assert.ok(h.view('p0').players[1].cards, 'p0 saw p1');
-  assert.ok(h.view('p1').players[0].cards, 'p1 saw p0');
-  assert.equal(h.view('p2').players[0].cards, null, 'p2 saw nothing');
+  assert.equal(h.view('p1').players[0].cards, null, 'the player who dropped out must not see the winner');
+  assert.equal(h.view('p0').players[1].cards, null, 'the winner does not see the loser either');
+  assert.equal(h.view('p2').players[0].cards, null);
   assert.equal(h.currentPlayer().id, 'p2');
 });
 
