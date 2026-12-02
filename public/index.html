@@ -78,6 +78,11 @@
             <g transform="translate(128 50) rotate(10)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">K</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
             <text x="214" y="46" class="ha-21">21</text>
           </g>
+          <g class="art-durak">
+            <g transform="translate(66 62) rotate(-14)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">9</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
+            <g transform="translate(104 78) rotate(8)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">J</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
+            <g transform="translate(166 52) rotate(18)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">6</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+          </g>
           <g transform="translate(36 176)"><ellipse cx="22" cy="10" rx="22" ry="8" fill="#0d0d0d" stroke="url(#goldG)" stroke-width="2"/><ellipse cx="22" cy="4" rx="22" ry="8" fill="#141414" stroke="url(#goldG)" stroke-width="2"/><ellipse cx="22" cy="4" rx="11" ry="4" fill="none" stroke="currentColor" stroke-opacity=".6" stroke-dasharray="3 3"/></g>
         </svg>
       </section>
@@ -95,10 +100,18 @@
         </button>
         <button class="tile game" data-game="ochko">
           <span class="tile-title">21</span>
-          <span class="tile-sub">Очко з банкіром</span>
+          <span class="tile-sub">З банкіром</span>
           <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
             <g transform="translate(30 34) rotate(-12)"><rect width="52" height="74" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="21" class="ta-r">A</text><text x="28" y="58" class="ta-big">♠</text></g>
             <g transform="translate(76 28) rotate(9)"><rect width="52" height="74" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="21" class="ta-r">K</text><text x="28" y="58" class="ta-big">♥</text></g>
+          </svg>
+        </button>
+        <button class="tile game" data-game="durak">
+          <span class="tile-title">Дурак</span>
+          <span class="tile-sub">2 режими</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g transform="translate(26 38) rotate(-14)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">9</text><text x="27" y="56" class="ta-big">♥</text></g>
+            <g transform="translate(60 44) rotate(8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">J</text><text x="27" y="56" class="ta-big">♥</text></g>
           </svg>
         </button>
       </div>
@@ -192,6 +205,18 @@
         </ul>
       </details>
       <details class="panel">
+        <summary>Правила «Дурака»</summary>
+        <ul>
+          <li>36 карт, по 6 кожному. Нижня карта колоди показує козир. Першим ходить той, у кого найменший козир.</li>
+          <li>Атакувальник ходить картою або кількома картами одного номіналу. Захисник б’є кожну карту старшою тієї ж масті або будь-яким козирем, а якщо не може чи не хоче — каже <b>Беру</b>.</li>
+          <li>Коли все побито, інші гравці можуть підкинути карти з номіналами, що вже лежать на столі. На столі не більше 6 карт і не більше непобитих, ніж у захисника в руці. Якщо ніхто не підкидає, натисніть <b>Бито</b>.</li>
+          <li><b>Перевідний</b>: поки нічого не побито, захисник може <b>перевести</b> атаку наступному гравцеві картою того ж номіналу, якщо в того вистачає карт.</li>
+          <li>Після раунду всі добирають до 6. Хто лишився без карт, коли колода порожня, виходить з гри. Останній із картами — <b>дурак</b>.</li>
+          <li>Ставка: усі вносять анте. Дурак програє своє анте, решта повертає своє й ділить анте дурака порівну. Нічия — усім повертаються ставки.</li>
+          <li>Підказок про те, якою картою можна ходити, у грі немає. Неправильний хід просто не прийметься.</li>
+        </ul>
+      </details>
+      <details class="panel">
         <summary>Чесна гра</summary>
         <p class="small muted">Перед кожною роздачею сервер показує хеш колоди. Після роздачі відкривається ключ: sha256(ключ) має дорівнювати хешу, а з ключа відновлюється порядок карт (HMAC-SHA256 + Fisher–Yates). Так видно, що колоду не підмінили під час гри.</p>
       </details>
@@ -208,6 +233,8 @@
             <div class="pot" id="pot">0</div>
             <div class="status" id="status"></div>
           </div>
+          <div class="d-table" id="dTable"></div>
+          <div class="d-deck" id="dDeck"></div>
         </div>
       </div>
 
@@ -230,6 +257,13 @@
         <button class="btn ghost reveal" id="revealBtn">Вскритися</button>
         <button class="btn dark" id="callBtn">Підтримати</button>
         <button class="btn gold" id="raiseBtn">Підняти</button>
+      </section>
+
+      <section class="actions-d hidden" id="actionsDurak">
+        <button class="btn ghost" id="dTake">Беру</button>
+        <button class="btn dark" id="dTransfer">Перевести</button>
+        <button class="btn dark" id="dDone">Бито</button>
+        <button class="btn gold" id="dAttack">Ходити</button>
       </section>
 
       <section class="actions hidden" id="actionsOchko">
@@ -301,6 +335,11 @@
         <div class="seg" id="privGame">
           <button class="seg-btn active" data-game="seka">Сєка</button>
           <button class="seg-btn" data-game="ochko">21</button>
+          <button class="seg-btn" data-game="durak">Дурак</button>
+        </div>
+        <div class="seg hidden" id="privMode">
+          <button class="seg-btn active" data-mode="podkidnoy">Підкидний</button>
+          <button class="seg-btn" data-mode="perevodnoy">Перевідний</button>
         </div>
         <div class="seg" id="privAnte">
           <button class="seg-btn active" data-ante="10">Анте 10</button>

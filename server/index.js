@@ -9,6 +9,7 @@ const { validateInitData } = require('./auth');
 const { Wallet } = require('./wallet');
 const { Table } = require('./table');
 const { OchkoTable } = require('./ochko-table');
+const { DurakTable } = require('./durak-table');
 
 const PORT = Number(process.env.PORT) || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
@@ -17,7 +18,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const APP_SHORT_NAME = process.env.APP_SHORT_NAME || ''; // set if the Mini App was created via /newapp
 let botUsername = process.env.BOT_USERNAME || '';
 
-const MIN_CLIENT_VERSION = 5;
+const MIN_CLIENT_VERSION = 6;
 const PRIVATE_ANTES = [10, 50, 200];
 const MAX_PRIVATE_TABLES = 300;
 const PRIVATE_EMPTY_TTL_MS = 10 * 60 * 1000;
@@ -37,11 +38,18 @@ const TABLE_DEFS = [
   { id: 'ochko10', game: 'ochko', name: 'Новачки', ante: 10 },
   { id: 'ochko50', game: 'ochko', name: 'Середній', ante: 50 },
   { id: 'ochko200', game: 'ochko', name: 'Хайролери', ante: 200 },
+  { id: 'durak10', game: 'durak', mode: 'podkidnoy', name: 'Новачки · підкидний', ante: 10 },
+  { id: 'durak50', game: 'durak', mode: 'podkidnoy', name: 'Середній · підкидний', ante: 50 },
+  { id: 'durak200', game: 'durak', mode: 'podkidnoy', name: 'Хайролери · підкидний', ante: 200 },
+  { id: 'durakp10', game: 'durak', mode: 'perevodnoy', name: 'Новачки · перевідний', ante: 10 },
+  { id: 'durakp50', game: 'durak', mode: 'perevodnoy', name: 'Середній · перевідний', ante: 50 },
+  { id: 'durakp200', game: 'durak', mode: 'perevodnoy', name: 'Хайролери · перевідний', ante: 200 },
 ];
-const GAMES = { seka: Table, ochko: OchkoTable };
+const GAMES = { seka: Table, ochko: OchkoTable, durak: DurakTable };
 
 const tables = new Map(
-  TABLE_DEFS.map((d) => [d.id, new GAMES[d.game]({ ...d, wallet, onChange: broadcastTable })]),
+  TABLE_DEFS.map((d) => [d.id, new GAMES[d.game]({ ...d, wallet, onChange: broadcastTable,
+    ...(process.env.BOT_FAST ? { botDelayMs: [150, 300] } : {}) })]), // BOT_FAST: quick bots for UI tests
 );
 
 function send(ws, msg) {
@@ -85,7 +93,7 @@ function inviteLinkFor(code) {
     : `https://t.me/${botUsername}?startapp=${code}`;
 }
 
-function createPrivateTable(user, ante, game = 'seka') {
+function createPrivateTable(user, ante, game = 'seka', mode = 'podkidnoy') {
   ante = Number(ante);
   if (!GAMES[game]) throw new Error('Невідома гра');
   if (!PRIVATE_ANTES.includes(ante)) throw new Error('Невірне анте');
@@ -96,7 +104,7 @@ function createPrivateTable(user, ante, game = 'seka') {
   }
   const code = newCode();
   const t = new GAMES[game]({
-    id: 'p_' + code, game, name: `Приватний стіл ${code}`, ante, wallet, onChange: broadcastTable,
+    id: 'p_' + code, game, mode, name: `Приватний стіл ${code}`, ante, wallet, onChange: broadcastTable,
     autoBots: false, isPrivate: true, code, inviteLink: inviteLinkFor(code),
   });
   t.ownerId = user.id;
@@ -155,7 +163,7 @@ function handle(c, msg) {
       return joinTable(c, t);
     }
     case 'createPrivate':
-      return joinTable(c, createPrivateTable(c.user, msg.ante, msg.game));
+      return joinTable(c, createPrivateTable(c.user, msg.ante, msg.game, msg.mode));
     case 'look':
       return currentTable(c).look(c.user.id);
     case 'joinSvara':
@@ -164,7 +172,7 @@ function handle(c, msg) {
       leaveTable(c);
       return send(c.ws, lobbyPayload(c.user.id));
     case 'act':
-      return currentTable(c).act(c.user.id, { type: msg.type, to: msg.to });
+      return currentTable(c).act(c.user.id, { type: msg.type, to: msg.to, amount: msg.amount, card: msg.card, cards: msg.cards, target: msg.target });
     case 'addBot':
       return currentTable(c).addBot();
     case 'history':

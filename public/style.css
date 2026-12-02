@@ -352,3 +352,52 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
 .game-grid .tile { aspect-ratio: 1 / 1; }
 .game-grid .tile-art { width: 88%; left: 6%; right: auto; bottom: -6px; }
 .game-grid .tile-sub { max-width: 100%; }
+
+/* ---------- «Дурак» ---------- */
+.art-durak { display: none; }
+.hero-card.g-durak .art-seka, .hero-card.g-durak .art-ochko { display: none; }
+.hero-card.g-durak .art-durak { display: inline; }
+#table:not([data-game=durak]) #actionsDurak, #table:not([data-game=durak]) .d-table, #table:not([data-game=durak]) .d-deck { display: none !important; }
+#table[data-game=durak] #actions, #table[data-game=durak] #raisePanel, #table[data-game=durak] #blindRow, #table[data-game=durak] #svaraJoin,
+#table[data-game=durak] #actionsOchko, #table[data-game=durak] #betPanel, #table[data-game=durak] #potLabel, #table[data-game=durak] #pot { display: none !important; }
+#table[data-game=durak] .center { top: 78%; }
+#table[data-game=durak] .felt-mark { top: 40%; }
+.d-table { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); width: 70%; display: grid;
+  grid-template-columns: repeat(3, 1fr); gap: 8px 6px; justify-items: center; }
+.d-pair { position: relative; width: 42px; height: 62px; }
+.d-pair .card { --card-w: 38px; position: absolute; left: 0; top: 0; }
+.d-pair .card.top { left: 9px; top: 8px; transform: rotate(8deg); }
+.d-pair.target .card:first-child { box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(var(--gold-rgb), .5); }
+.d-pair.und { cursor: pointer; }
+.d-deck { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 12px; color: var(--muted); white-space: nowrap;
+  border: 1px solid var(--gold-line); border-radius: 999px; padding: 3px 10px; background: rgba(0, 0, 0, .35); }
+.d-deck b { color: var(--gold); font-size: 14px; }
+.d-deck .red { color: var(--fred); }
+.seat .dcount { position: absolute; right: 2px; top: 22px; min-width: 20px; padding: 1px 5px; border-radius: 10px; background: #000;
+  border: 1px solid var(--gold-line); font-size: 11px; font-weight: 700; color: var(--gold); }
+.seat.def .ava { border-color: #c98a84; }
+.seat.att .ava { border-color: var(--gold); }
+.seat.out { opacity: .45; }
+.actions-d { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.actions-d .btn { padding: 14px 8px; }
+.actions-d.waiting .btn { opacity: .3; pointer-events: none; }
+.actions-d .btn.off { display: none; }
+#table[data-game=durak] .me-cards { flex-wrap: wrap; gap: 0; justify-content: center; min-height: 96px; padding-top: 14px; }
+#table[data-game=durak] .me-cards .card { --card-w: 52px; margin: 0 -7px 4px; cursor: pointer; transition: transform .12s; }
+#table[data-game=durak] .me-cards .card.sel { transform: translateY(-14px); box-shadow: 0 0 0 2px var(--gold), 0 6px 14px rgba(0, 0, 0, .6); }
+.me.d-hand .me-score { display: none; }
+
+.game-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.game-grid .tile { aspect-ratio: 1 / 1.12; padding: 12px; }
+.game-grid .tile-title { font-size: 16px; }
+.game-grid .tile-sub { font-size: 11px; }
+.game-grid .tile-art { width: 100%; left: 0; bottom: -4px; }
+
+#table[data-game=durak] .felt { height: 340px; }
+#table[data-game=durak] .d-table { top: 57%; gap: 8px 6px; }
+.d-pair { height: 56px; }
+.d-pair .card { --card-w: 34px; }
+.d-pair .card.top { left: 8px; top: 7px; }
+#table[data-game=durak] .center { top: 82%; }
+.d-table { display: flex; flex-wrap: wrap; justify-content: center; width: 168px; gap: 8px 8px; }
+.d-pair { flex: 0 0 42px; }
