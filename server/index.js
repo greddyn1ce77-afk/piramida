@@ -49,6 +49,7 @@ function lobbyPayload(userId) {
     balance: wallet.balance(userId),
     bonus: wallet.bonusStatus(userId),
     stats: wallet.stats(userId),
+    prefs: wallet.prefs(userId),
     tables: [...tables.values()].filter((t) => !t.isPrivate).map((t) => t.summary()),
   };
 }
@@ -162,6 +163,9 @@ function handle(c, msg) {
       return currentTable(c).addBot();
     case 'history':
       return send(c.ws, { t: 'history', items: wallet.history(c.user.id), stats: wallet.stats(c.user.id) });
+    case 'prefs':
+      wallet.setPrefs(c.user.id, msg.prefs);
+      return;
     case 'bonus':
       if (!wallet.claimBonus(c.user.id)) throw new Error('Бонус зараз недоступний');
       return send(c.ws, lobbyPayload(c.user.id));

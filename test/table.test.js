@@ -98,3 +98,12 @@ test('svara buy-in: costs half the pot, only for players outside the tie', () =>
   assert.throws(() => t.joinSvara('c'), /не можна/);
   t.destroy();
 });
+
+test('wallet stores only well-formed look & feel prefs', () => {
+  const { Wallet } = require('../server/wallet');
+  const w = new Wallet(require('path').join(require('os').tmpdir(), `w-${Date.now()}-${Math.random()}.json`));
+  assert.equal(w.prefs('u'), null);
+  const saved = w.setPrefs('u', { theme: 'ruby', felt: 'green', back: '<script>', face: 'ivory', junk: 'x' });
+  assert.deepEqual(saved, { theme: 'ruby', felt: 'green', face: 'ivory' });
+  assert.deepEqual(w.prefs('u'), saved);
+});

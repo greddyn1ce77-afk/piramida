@@ -36,6 +36,137 @@
     return `<div class="card ${red} ${joker} ${cls}"><span class="r">${rr}</span><span class="s">${SUIT[s]}</span><span class="pip">${SUIT[s]}</span></div>`;
   }
 
+  // ---------- appearance: themes, table felts, card backs and faces ----------
+  const THEMES = [
+    { id: 'gold', name: 'Золото', gold: '#edcf92', hi: '#f6dfa8', lo: '#b8904f' },
+    { id: 'emerald', name: 'Смарагд', gold: '#7fe0b4', hi: '#b4f5d4', lo: '#2f9a72' },
+    { id: 'sapphire', name: 'Сапфір', gold: '#8cc2ff', hi: '#bfdcff', lo: '#3d7fcf' },
+    { id: 'ruby', name: 'Рубін', gold: '#ff9aa2', hi: '#ffc2c7', lo: '#c9444f' },
+    { id: 'amethyst', name: 'Аметист', gold: '#cfa8ff', hi: '#e6d0ff', lo: '#8a5bd0' },
+    { id: 'platinum', name: 'Платина', gold: '#dfe3ea', hi: '#f4f6fa', lo: '#8d96a6' },
+    { id: 'copper', name: 'Мідь', gold: '#f0a672', hi: '#ffd0a8', lo: '#b4622f' },
+    { id: 'jade', name: 'Нефрит', gold: '#b7e36f', hi: '#dcf5a8', lo: '#6f9a2c' },
+  ];
+  // classic follows the theme accent; the others have their own cloth colour
+  const FELTS = [
+    { id: 'classic', name: 'Класика' },
+    { id: 'green', name: 'Зелене', c: ['#1f6b47', '#0f3d29', '#06190f'] },
+    { id: 'burgundy', name: 'Бордо', c: ['#7a2233', '#431120', '#180509'] },
+    { id: 'navy', name: 'Синє', c: ['#1f4380', '#112650', '#050b1a'] },
+    { id: 'violet', name: 'Фіолет', c: ['#522f84', '#2c1749', '#0f0719'] },
+    { id: 'graphite', name: 'Графіт', c: ['#3e4146', '#212326', '#0a0a0b'] },
+    { id: 'teal', name: 'Бірюза', c: ['#176b6b', '#0c3d3f', '#041819'] },
+    { id: 'noir', name: 'Нуар', c: ['#161616', '#0a0a0a', '#000000'] },
+  ];
+  const enc = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  const BACKS = [
+    { id: 'pyramid', name: 'Піраміда', make: (g) => ({ size: '78% auto', repeat: 'no-repeat', img: enc(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 140"><rect x="3" y="3" width="94" height="134" rx="8" fill="none" stroke="${g}" stroke-opacity=".35" stroke-width="1.5"/><g fill="none" stroke="${g}" stroke-width="22" transform="translate(13 52) scale(.08)"><path d="M13 400 L273 105 L523 392"/><path d="M337 167 L491 18 L772 387"/><path d="M491 18 L371 209"/><path d="M642 209 L706 153 L913 412"/><path d="M706 153 L662 237"/><path d="M50 420 H276 M388 420 H589 M746 420 H858"/></g></svg>`) }) },
+    { id: 'diamonds', name: 'Ромби', make: (g, c) => ({ size: 'auto', repeat: 'repeat',
+      img: `repeating-linear-gradient(45deg, rgba(${c},.6) 0 1.5px, transparent 1.5px 7px), repeating-linear-gradient(-45deg, rgba(${c},.6) 0 1.5px, transparent 1.5px 7px)` }) },
+    { id: 'stripes', name: 'Смуги', make: (g, c) => ({ size: 'auto', repeat: 'repeat', img: `repeating-linear-gradient(90deg, rgba(${c},.45) 0 2px, transparent 2px 7px)` }) },
+    { id: 'dots', name: 'Крапки', make: (g, c) => ({ size: '9px 9px', repeat: 'repeat', img: `radial-gradient(rgba(${c},.6) 1.3px, transparent 1.8px)` }) },
+    { id: 'rings', name: 'Кола', make: (g, c) => ({ size: 'auto', repeat: 'no-repeat',
+      img: `radial-gradient(circle at 50% 50%, transparent 0 20%, rgba(${c},.6) 21% 24%, transparent 25% 34%, rgba(${c},.35) 35% 37%, transparent 38%)` }) },
+    { id: 'plain', name: 'Гладка', make: () => ({ size: 'auto', repeat: 'no-repeat', img: 'none' }) },
+  ];
+  const FACES = [
+    { id: 'dark', name: 'Темні', v: { f1: '#1d1b18', f2: '#0b0b0a', fg: 'var(--gold)', fred: '#e2574c', fline: 'rgba(var(--gold-rgb), .18)' } },
+    { id: 'ivory', name: 'Кістка', v: { f1: '#fbf7ea', f2: '#ece3cd', fg: '#1c1b19', fred: '#c22f27', fline: 'rgba(0,0,0,.14)' } },
+    { id: 'gold', name: 'Золоті', v: { f1: 'var(--gold-hi)', f2: 'var(--gold-lo)', fg: '#1a1307', fred: '#8f1d15', fline: 'rgba(0,0,0,.22)' } },
+    { id: 'midnight', name: 'Нічні', v: { f1: '#18284d', f2: '#0b1428', fg: '#d3e3ff', fred: '#ff8f8f', fline: 'rgba(160,200,255,.25)' } },
+  ];
+  const DEFAULT_PREFS = { theme: 'gold', felt: 'classic', back: 'pyramid', face: 'dark' };
+  const PREF_STORE = 'piramida_prefs';
+  const pick = (list, id) => list.find((x) => x.id === id) || list[0];
+  const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const mixBlack = (rgb, k) => `rgb(${rgb.map((v) => Math.round(v * k)).join(',')})`;
+
+  let prefs = { ...DEFAULT_PREFS };
+  try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREF_STORE) || '{}')); } catch { /* storage may be unavailable */ }
+  const hadLocalPrefs = (() => { try { return !!localStorage.getItem(PREF_STORE); } catch { return false; } })();
+
+  function applyPrefs() {
+    const root = document.documentElement.style;
+    const th = pick(THEMES, prefs.theme);
+    const rgb = hexRgb(th.gold);
+    root.setProperty('--gold', th.gold);
+    root.setProperty('--gold-hi', th.hi);
+    root.setProperty('--gold-lo', th.lo);
+    root.setProperty('--gold-rgb', rgb.join(', '));
+    root.setProperty('--tint-a', mixBlack(rgb, .16));
+    root.setProperty('--tint-b', mixBlack(rgb, .07));
+    root.setProperty('--tint-c', mixBlack(rgb, .12));
+    root.setProperty('--tint-d', mixBlack(rgb, .05));
+    const fe = pick(FELTS, prefs.felt);
+    const fc = fe.c || [mixBlack(rgb, .13), mixBlack(rgb, .06), '#050505'];
+    fc.forEach((c, i) => root.setProperty(`--felt-${i + 1}`, c));
+    for (const [k, v] of Object.entries(pick(FACES, prefs.face).v)) root.setProperty(`--${k}`, v);
+    setBack(root, pick(BACKS, prefs.back), th, rgb);
+  }
+  function setBack(style, b, th, rgb) {
+    const m = b.make(th.gold, rgb.join(','));
+    style.setProperty('--bk-img', m.img);
+    style.setProperty('--bk-size', m.size);
+    style.setProperty('--bk-repeat', m.repeat);
+  }
+
+  function savePrefs() {
+    try { localStorage.setItem(PREF_STORE, JSON.stringify(prefs)); } catch { /* ignore */ }
+    send({ t: 'prefs', prefs });
+  }
+
+  function renderLook() {
+    const th = pick(THEMES, prefs.theme), rgb = hexRgb(th.gold);
+    $('lookPrev').innerHTML = `<svg class="felt-mark"><use href="#i-mark"/></svg>${cardHTML('AS')}${cardHTML('QH')}${cardHTML(null)}`;
+    const row = (id, list, key, swatch) => {
+      $(id).innerHTML = '';
+      for (const it of list) {
+        const b = document.createElement('button');
+        b.className = 'opt' + (prefs[key] === it.id ? ' on' : '');
+        b.dataset.k = key; b.dataset.id = it.id;
+        const sw = document.createElement('div');
+        sw.className = 'sw';
+        swatch(sw, it);
+        const lbl = document.createElement('span');
+        lbl.className = 'lbl'; lbl.textContent = it.name;
+        b.append(sw, lbl);
+        $(id).append(b);
+      }
+    };
+    row('optTheme', THEMES, 'theme', (sw, t) => {
+      sw.innerHTML = '<div class="sw-theme"></div>';
+      sw.firstChild.style.background = `linear-gradient(135deg, ${t.hi}, ${t.lo})`;
+    });
+    row('optFelt', FELTS, 'felt', (sw, f) => {
+      const c = f.c || [mixBlack(rgb, .13), mixBlack(rgb, .06), '#050505'];
+      sw.innerHTML = '<div class="sw-felt"></div>';
+      sw.firstChild.style.background = `radial-gradient(ellipse at 50% 45%, ${c[0]}, ${c[1]} 60%, ${c[2]})`;
+    });
+    row('optBack', BACKS, 'back', (sw, b) => {
+      sw.innerHTML = cardHTML(null);
+      const m = b.make(th.gold, rgb.join(','));
+      const st = sw.firstChild.style;
+      st.setProperty('--bk-img', m.img); st.setProperty('--bk-size', m.size); st.setProperty('--bk-repeat', m.repeat);
+    });
+    row('optFace', FACES, 'face', (sw, f) => {
+      sw.innerHTML = cardHTML('AS');
+      for (const [k, v] of Object.entries(f.v)) sw.firstChild.style.setProperty(`--${k}`, v);
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    const o = e.target.closest('.opt');
+    if (o) {
+      prefs[o.dataset.k] = o.dataset.id;
+      applyPrefs(); renderLook(); savePrefs(); tap();
+    } else if (e.target.closest('#optReset')) {
+      prefs = { ...DEFAULT_PREFS };
+      applyPrefs(); renderLook(); savePrefs(); tap();
+    }
+  });
+  applyPrefs();
+
   let toastTimer;
   function toast(msg) {
     const t = $('toast');
@@ -122,8 +253,14 @@
         state.lobby = m;
         state.table = null;
         setBalance(m.balance);
+        if (!state.prefsSynced) {
+          state.prefsSynced = true;
+          if (m.prefs) { prefs = { ...DEFAULT_PREFS, ...m.prefs }; applyPrefs(); try { localStorage.setItem(PREF_STORE, JSON.stringify(prefs)); } catch { /* ignore */ } }
+          else if (!m.prefs && hadLocalPrefs) send({ t: 'prefs', prefs });
+        }
         renderLobby();
         renderProfile();
+        renderLook();
         if (!TABS.includes(state.screen)) show(state.tab);
         if (state.startCode) {
           send({ t: 'joinCode', code: state.startCode });
@@ -538,8 +675,10 @@
     const go = () => send({ t: 'leave' });
     if (!inHand) return go();
     const text = 'Ви зараз у роздачі. Вийти й спасувати?';
-    if (tg?.showConfirm) tg.showConfirm(text, (ok) => ok && go());
-    else if (confirm(text)) go();
+    try {
+      if (tg?.showConfirm) return tg.showConfirm(text, (ok) => ok && go());
+    } catch { /* old Telegram clients don't support popups */ }
+    if (confirm(text)) go();
   }
 
   // ---------- blind play ----------

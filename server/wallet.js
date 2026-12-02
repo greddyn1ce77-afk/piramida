@@ -9,6 +9,7 @@ const BONUS_AMOUNT = 500;
 const BONUS_BELOW = 100;            // bonus only when nearly broke
 const BONUS_COOLDOWN_MS = 4 * 60 * 60 * 1000;
 const HISTORY_MAX = 50;
+const PREF_KEYS = ['theme', 'felt', 'back', 'face'];
 
 class Wallet {
   constructor(file) {
@@ -47,6 +48,22 @@ class Wallet {
   give(id, amount) {
     this.get(id).balance += amount;
     this._save();
+  }
+
+  // look & feel (theme, table felt, card back/face): ids only, validated loosely, the client ignores unknown ones
+  setPrefs(id, prefs) {
+    const clean = {};
+    for (const k of PREF_KEYS) {
+      const v = prefs && prefs[k];
+      if (typeof v === 'string' && /^[a-z0-9-]{1,20}$/.test(v)) clean[k] = v;
+    }
+    this.get(id).prefs = clean;
+    this._save();
+    return clean;
+  }
+
+  prefs(id) {
+    return this.get(id).prefs || null;
   }
 
   // finished hands: last HISTORY_MAX entries + running totals for the profile

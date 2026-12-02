@@ -26,8 +26,8 @@
       <symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 5 8 12l7 7"/></symbol>
       <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7"/></g></symbol>
       <linearGradient id="cardFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1a17"/><stop offset="1" stop-color="#0b0b0a"/></linearGradient>
-      <linearGradient id="goldG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6DFA8"/><stop offset="1" stop-color="#B8904F"/></linearGradient>
-      <g id="heroCard"><rect width="92" height="128" rx="9" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="2"/><rect x="6" y="6" width="80" height="116" rx="5" fill="none" stroke="#EDCF92" stroke-opacity=".25"/></g>
+      <linearGradient id="goldG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--gold-hi)"/><stop offset="1" style="stop-color:var(--gold-lo)"/></linearGradient>
+      <g id="heroCard"><rect width="92" height="128" rx="9" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="2"/><rect x="6" y="6" width="80" height="116" rx="5" fill="none" stroke="currentColor" stroke-opacity=".25"/></g>
     </defs>
   </svg>
 
@@ -44,7 +44,7 @@
 
     <!-- LOBBY -->
     <main id="lobby" class="screen tabbed hidden">
-      <div class="logo-wrap"><img class="logo" src="img/logo.svg" alt="PIRAMIDA"></div>
+      <div class="logo-wrap"><div class="logo" role="img" aria-label="PIRAMIDA"></div></div>
 
       <div class="balance-pill">
         <span class="bp-label">Демо-баланс</span>
@@ -65,13 +65,13 @@
         </div>
         <svg class="hero-art" viewBox="0 0 260 220" aria-hidden="true">
           <defs>
-            <radialGradient id="glow" cx="60%" cy="45%" r="60%"><stop offset="0" stop-color="#EDCF92" stop-opacity=".28"/><stop offset="1" stop-color="#EDCF92" stop-opacity="0"/></radialGradient>
+            <radialGradient id="glow" cx="60%" cy="45%" r="60%"><stop offset="0" style="stop-color:var(--gold)" stop-opacity=".28"/><stop offset="1" style="stop-color:var(--gold)" stop-opacity="0"/></radialGradient>
           </defs>
           <rect width="260" height="220" fill="url(#glow)"/>
           <g transform="translate(58 70) rotate(-16)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
           <g transform="translate(112 46) rotate(2)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">K</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
           <g transform="translate(168 52) rotate(18)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">7</text><text x="14" y="56" class="ha-s">♣</text><text x="46" y="98" class="ha-big">♣</text><text x="72" y="24" class="ha-star">★</text></g>
-          <g transform="translate(36 176)"><ellipse cx="22" cy="10" rx="22" ry="8" fill="#0d0d0d" stroke="url(#goldG)" stroke-width="2"/><ellipse cx="22" cy="4" rx="22" ry="8" fill="#141414" stroke="url(#goldG)" stroke-width="2"/><ellipse cx="22" cy="4" rx="11" ry="4" fill="none" stroke="#EDCF92" stroke-opacity=".6" stroke-dasharray="3 3"/></g>
+          <g transform="translate(36 176)"><ellipse cx="22" cy="10" rx="22" ry="8" fill="#0d0d0d" stroke="url(#goldG)" stroke-width="2"/><ellipse cx="22" cy="4" rx="22" ry="8" fill="#141414" stroke="url(#goldG)" stroke-width="2"/><ellipse cx="22" cy="4" rx="11" ry="4" fill="none" stroke="currentColor" stroke-opacity=".6" stroke-dasharray="3 3"/></g>
         </svg>
       </section>
 
@@ -97,8 +97,8 @@
               <ellipse cx="62" cy="80" rx="30" ry="10"/><ellipse cx="62" cy="72" rx="30" ry="10"/>
               <ellipse cx="108" cy="98" rx="26" ry="9"/><ellipse cx="108" cy="90" rx="26" ry="9"/>
             </g>
-            <ellipse cx="62" cy="72" rx="15" ry="5" fill="none" stroke="#EDCF92" stroke-opacity=".7" stroke-dasharray="4 3"/>
-            <ellipse cx="108" cy="90" rx="13" ry="4.5" fill="none" stroke="#EDCF92" stroke-opacity=".7" stroke-dasharray="4 3"/>
+            <ellipse cx="62" cy="72" rx="15" ry="5" fill="none" stroke="currentColor" stroke-opacity=".7" stroke-dasharray="4 3"/>
+            <ellipse cx="108" cy="90" rx="13" ry="4.5" fill="none" stroke="currentColor" stroke-opacity=".7" stroke-dasharray="4 3"/>
           </svg>
         </button>
       </div>
@@ -129,6 +129,16 @@
       <div class="stats-grid" id="profStats"></div>
       <button id="profBonusBtn" class="btn gold block hidden">Отримати бонус</button>
       <p id="profBonusNote" class="muted xs center-t hidden"></p>
+
+      <h2 class="h-sub">Оформлення</h2>
+      <div class="look-prev" id="lookPrev">
+        <svg class="felt-mark"><use href="#i-mark"/></svg>
+      </div>
+      <div class="opt-title">Тема</div><div class="opt-row" id="optTheme"></div>
+      <div class="opt-title">Стіл</div><div class="opt-row" id="optFelt"></div>
+      <div class="opt-title">Сорочка карт</div><div class="opt-row" id="optBack"></div>
+      <div class="opt-title">Лице карт</div><div class="opt-row" id="optFace"></div>
+      <button class="btn ghost block opt-reset" id="optReset">Скинути до стандартних</button>
 
       <details class="panel" id="rulesBox">
         <summary>Правила сєки</summary>
@@ -265,7 +275,7 @@
     </div>
 
     <div class="loader" id="loader">
-      <img class="loader-logo" src="img/logo.svg" alt="">
+      <div class="loader-logo"></div>
       <div class="spinner"></div>
       <p id="loaderText">Підключення…</p>
     </div>

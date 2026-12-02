@@ -73,3 +73,10 @@ npm run dev        # http://localhost:3000  (DEV_MODE: вхід без Telegram)
 
 Кожен стіл має поле `game` (зараз `seka`). Нова гра = свій рушій (як `server/engine.js`),
 стіл під нього і новий запис у `TABLE_DEFS` в `server/index.js` з іншим `game`.
+
+## Appearance
+
+Profile → «Оформлення»: 8 colour themes (accent + tints), 8 table cloths, 6 card backs, 4 card faces.
+Everything is defined in `public/app.js` (`THEMES`, `FELTS`, `BACKS`, `FACES`) and applied through CSS variables,
+so a new option is one line in the matching list. The choice is kept in `localStorage` and on the server
+(`wallet.json` → `prefs`, ids only) so it follows the user to another device.
