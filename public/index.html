@@ -83,6 +83,11 @@
             <g transform="translate(128 50) rotate(10)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">J</text><text x="14" y="56" class="ha-s">♦</text><text x="46" y="98" class="ha-big">♦</text></g>
             <text x="136" y="36" class="ha-21">3:2</text>
           </g>
+          <g class="art-poker" transform="translate(26 12) scale(.9)">
+            <g transform="translate(70 62) rotate(-12)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+            <g transform="translate(128 50) rotate(10)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
+            <circle cx="150" cy="22" r="14" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="5 4"/>
+          </g>
           <g class="art-durak">
             <g transform="translate(66 62) rotate(-14)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">9</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
             <g transform="translate(104 78) rotate(8)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">J</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
@@ -125,6 +130,14 @@
           <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
             <g transform="translate(26 38) rotate(-14)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♠</text></g>
             <g transform="translate(60 44) rotate(8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">J</text><text x="27" y="56" class="ta-big">♦</text></g>
+          </svg>
+        </button>
+        <button class="tile game" data-game="poker">
+          <span class="tile-title">Покер</span>
+          <span class="tile-sub">Техаський холдем</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g transform="translate(26 38) rotate(-14)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♠</text></g>
+            <g transform="translate(60 44) rotate(8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♥</text></g>
           </svg>
         </button>
       </div>
@@ -241,6 +254,16 @@
         </ul>
       </details>
       <details class="panel">
+        <summary>Правила «Покера»</summary>
+        <ul>
+          <li>Техаський холдем без ліміту. Кожен отримує 2 закриті карти, на стіл відкривають 3 (флоп), потім ще по одній (тьорн і рівер). Складіть найкращу руку з 5 карт із 7.</li>
+          <li>Великий блайнд дорівнює анте столу, малий вдвічі менший. Кнопка (D) рухається по колу. Удвох кнопка ставить малий блайнд і ходить першою до флопа.</li>
+          <li>Ходи: <b>Фолд</b>, <b>Чек</b> (якщо немає ставки), <b>Колл</b>, <b>Рейз</b> (не менший за попередній рейз) і <b>Олл-ін</b>. Якщо фішок не вистачає на колл, ви йдете олл-ін на скільки є.</li>
+          <li>Коли хтось пішов олл-ін, інші ставлять далі в окремий сайд-пот, а карти олл-інів відкриваються й дошка добирається до кінця.</li>
+          <li>Виграє найсильніша комбінація: роял-флеш, стріт-флеш, каре, фул-гауз, флеш, стріт, трійка, дві пари, пара, старша карта. Нічия ділить банк, зайва фішка йде найближчому зліва від кнопки. Комісії немає.</li>
+        </ul>
+      </details>
+      <details class="panel">
         <summary>Чесна гра</summary>
         <p class="small muted">Перед кожною роздачею сервер показує хеш колоди. Після роздачі відкривається ключ: sha256(ключ) має дорівнювати хешу, а з ключа відновлюється порядок карт (HMAC-SHA256 + Fisher–Yates). Так видно, що колоду не підмінили під час гри.</p>
       </details>
@@ -258,6 +281,7 @@
             <div class="status" id="status"></div>
           </div>
           <div class="bj-dealer" id="bjDealer"></div>
+          <div class="pk-board" id="pkBoard"></div>
           <div class="d-table" id="dTable"></div>
           <div class="d-deck" id="dDeck"></div>
         </div>
@@ -289,6 +313,28 @@
         <button class="btn dark" id="dTransfer">Перевести</button>
         <button class="btn dark" id="dDone">Бито</button>
         <button class="btn gold" id="dAttack">Ходити</button>
+      </section>
+
+      <section class="raise-panel hidden" id="pkRaisePanel">
+        <div class="raise-row"><span id="pkRaiseTitle">Рейз до</span><b id="pkRaiseVal">0</b></div>
+        <div class="small muted" id="pkRaiseHint"></div>
+        <input type="range" id="pkRaiseRange" min="0" max="100" step="5">
+        <div class="raise-quick pk-quick">
+          <button class="btn sm ghost" data-q="min">Мін</button>
+          <button class="btn sm ghost" data-q="half">½ банку</button>
+          <button class="btn sm ghost" data-q="pot">Банк</button>
+          <button class="btn sm ghost" data-q="max">Олл-ін</button>
+        </div>
+        <div class="raise-row">
+          <button class="btn ghost" id="pkRaiseCancel">Скасувати</button>
+          <button class="btn gold" id="pkRaiseConfirm">Рейз</button>
+        </div>
+      </section>
+
+      <section class="actions-bj actions-pk hidden" id="actionsPk">
+        <button class="btn ghost" id="pkFold">Фолд</button>
+        <button class="btn dark" id="pkCall">Чек</button>
+        <button class="btn gold" id="pkRaiseBtn">Рейз</button>
       </section>
 
       <section class="actions-bj hidden" id="actionsBj">
@@ -369,6 +415,7 @@
           <button class="seg-btn" data-game="ochko">21</button>
           <button class="seg-btn" data-game="durak">Дурак</button>
           <button class="seg-btn" data-game="blackjack">Блекджек</button>
+          <button class="seg-btn" data-game="poker">Покер</button>
         </div>
         <div class="seg hidden" id="privMode">
           <button class="seg-btn active" data-mode="podkidnoy">Підкидний</button>

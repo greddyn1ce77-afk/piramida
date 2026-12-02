@@ -473,3 +473,30 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
 .chat-form input { flex: 1; min-width: 0; background: #000; border: 1px solid var(--gold-line); border-radius: 12px; color: var(--text); padding: 11px 12px; font: inherit; font-size: 15px; outline: none; }
 .chat-form input:disabled { opacity: .4; }
 .chat-sheet.off .chat-quick, .chat-sheet.off .chat-form { opacity: .35; pointer-events: none; }
+
+/* ---------- poker ---------- */
+.art-poker { display: none; }
+.hero-card.g-poker .art-seka, .hero-card.g-poker .art-ochko, .hero-card.g-poker .art-durak, .hero-card.g-poker .art-blackjack { display: none; }
+.hero-card.g-poker .art-poker { display: inline; }
+#table:not([data-game=poker]) #actionsPk, #table:not([data-game=poker]) #pkBoard, #table:not([data-game=poker]) #pkRaisePanel { display: none !important; }
+#table[data-game=poker] #actions, #table[data-game=poker] #raisePanel, #table[data-game=poker] #blindRow, #table[data-game=poker] #svaraJoin,
+#table[data-game=poker] #actionsOchko, #table[data-game=poker] #actionsBj, #table[data-game=poker] .d-deck, #table[data-game=poker] .bj-dealer { display: none !important; }
+#table[data-game=poker] .felt { height: 440px; }
+#table[data-game=poker] .center { top: 43%; width: 36%; }
+#table[data-game=poker] .felt-mark { top: 52%; }
+#table[data-game=poker] .pot { font-size: 24px; }
+.pk-board { position: absolute; left: 50%; top: 76%; transform: translate(-50%, -50%); display: flex; gap: 4px; align-items: center; justify-content: center; width: 92%; }
+.pk-board .card, .pk-board .pk-slot { --card-w: 40px; flex: none; }
+.pk-board .pk-slot { width: 40px; aspect-ratio: 5 / 7; border: 1px dashed rgba(255, 255, 255, .16); border-radius: 6px; background: rgba(0, 0, 0, .18); }
+.seat.pk.folded { opacity: .45; }
+.seat.pk .cards { min-height: 40px; }
+.seat.pk .cards .card + .card { margin-left: -12px; }
+.seat .dbtn { position: absolute; right: -4px; top: 6px; z-index: 3; width: 20px; height: 20px; border-radius: 50%; background: var(--gold); color: #000; font-size: 11px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
+.seat .blind { font-size: 10px; font-weight: 800; color: var(--gold); letter-spacing: .5px; margin-left: 4px; }
+.actions-pk { grid-template-columns: 1fr 1.2fr 1fr; }
+.actions-pk .btn { padding: 18px 4px; font-size: 16px; }
+.pk-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.game-grid .tile:last-child:nth-child(odd) { grid-column: 1 / -1; aspect-ratio: 2.4 / 1; }
+.game-grid .tile:last-child:nth-child(odd) .tile-art { width: 44%; left: auto; right: 6%; }
+#privGame .seg-btn { font-size: 12px; padding: 10px 2px; }

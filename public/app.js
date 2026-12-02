@@ -5,7 +5,7 @@
   const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
   const RANK = { J: 'В', Q: 'Д', K: 'К', A: 'Т' };
   const JOKER = '7C';
-  const CLIENT_VERSION = 7;
+  const CLIENT_VERSION = 8;
 
   const state = { user: null, devMode: false, screen: 'loader', tab: 'lobby', game: (() => { try { return localStorage.getItem('piramida_game') || 'seka'; } catch { return 'seka'; } })(), lobby: null, table: null, history: null, clockOffset: 0, prevHandKey: null, raiseOpen: false };
   const startQ = new URLSearchParams(location.search);
@@ -328,8 +328,8 @@
     return `<span class="dots">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
   }
 
-  const GAME_NAMES = { seka: 'Сєка', ochko: '21', durak: 'Дурак', blackjack: 'Блекджек' };
-  const GAME_META = { blackjack: 'Проти дилера · до 5 гравців', seka: '3 карти · до 6 гравців', ochko: 'Очко з банкіром · до 6 гравців', durak: 'Підкидний і перевідний · до 6 гравців' };
+  const GAME_NAMES = { seka: 'Сєка', ochko: '21', durak: 'Дурак', blackjack: 'Блекджек', poker: 'Покер' };
+  const GAME_META = { poker: 'Техаський холдем · до 6 гравців', blackjack: 'Проти дилера · до 5 гравців', seka: '3 карти · до 6 гравців', ochko: 'Очко з банкіром · до 6 гравців', durak: 'Підкидний і перевідний · до 6 гравців' };
   function setGame(g) {
     state.game = GAME_NAMES[g] ? g : 'seka';
     try { localStorage.setItem('piramida_game', state.game); } catch { /* ignore */ }
@@ -342,6 +342,7 @@
     $('hero').classList.toggle('g-ochko', g === 'ochko');
     $('hero').classList.toggle('g-durak', g === 'durak');
     $('hero').classList.toggle('g-blackjack', g === 'blackjack');
+    $('hero').classList.toggle('g-poker', g === 'poker');
     $('heroTitle').textContent = GAME_NAMES[g];
     $('heroMeta').textContent = GAME_META[g];
     document.querySelectorAll('#gameTiles .tile').forEach((el) => el.classList.toggle('on', el.dataset.game === g));
@@ -498,6 +499,7 @@
     const t = state.table;
     $('table').dataset.game = t.game || 'seka';
     $('me').classList.toggle('d-hand', t.game === 'durak');
+    if (t.game === 'poker') return renderPoker();
     if (t.game === 'blackjack') return renderBlackjack();
     if (t.game === 'ochko') return renderOchko();
     if (t.game === 'durak') return renderDurak();
@@ -935,6 +937,232 @@
     if (first) haptic(d > 0 ? 'success' : d < 0 ? 'error' : 'warning');
   }
 
+
+  // ---------- «Покер» (техаський холдем) table ----------
+  const PK_POS = {
+    1: [[50, 13]],
+    2: [[20, 20], [80, 20]],
+    3: [[13, 42], [50, 11], [87, 42]],
+    4: [[13, 46], [30, 13], [70, 13], [87, 46]],
+    5: [[12, 52], [17, 16], [50, 7], [83, 16], [88, 52]],
+  };
+  const STREET_RU = { preflop: 'Префлоп', flop: 'Флоп', turn: 'Тьорн', river: 'Рівер' };
+  state.pkPrevBoard = 0;
+  state.pkRaiseOpen = false;
+  let pkTurnKey = null;
+
+  function pkAmounts(h, lg) {
+    const toCall = lg.callAmount;
+    const potAfterCall = h.pot + toCall;
+    const step = h.sb;
+    const frac = (f) => Math.max(lg.minRaiseTo, Math.min(lg.maxRaiseTo, Math.round((lg.currentBet + f * potAfterCall) / step) * step));
+    return { min: lg.minRaiseTo, half: frac(0.5), pot: frac(1), max: lg.maxRaiseTo };
+  }
+
+  function renderPoker() {
+    const t = state.table;
+    const h = t.hand;
+    const me = t.meId;
+    const hp = new Map((h?.players || []).map((p) => [p.id, p]));
+    const result = t.result && t.result.type === 'settled' ? t.result : null;
+    const rowMap = new Map((result?.rows || []).map((x) => [x.id, x]));
+    const opps = t.seats.filter((s) => s.id !== me);
+    const pos = PK_POS[Math.min(5, opps.length)] || [];
+    const newDeal = !!h && h.seedHash !== state.prevHandKey;
+    state.prevHandKey = h ? h.seedHash : null;
+    if (newDeal || !h) state.pkPrevBoard = 0;
+
+    // board
+    const board = h ? h.board : [];
+    let boardHtml = '';
+    for (let i = 0; i < 5; i++) {
+      boardHtml += board[i] ? cardHTML(board[i], `sm ${i >= state.pkPrevBoard ? 'deal' : ''}`) : '<div class="pk-slot"></div>';
+    }
+    $('pkBoard').innerHTML = boardHtml;
+    state.pkPrevBoard = board.length;
+
+    // opponents
+    const felt = $('felt');
+    felt.querySelectorAll('.seat').forEach((el) => el.remove());
+    opps.forEach((s, i) => {
+      const p = hp.get(s.id);
+      const row = rowMap.get(s.id);
+      const [x, y] = pos[i] || [50, 50];
+      const isTurn = !!h && t.phase === 'playing' && h.turnId === s.id;
+      const folded = p?.status === 'folded';
+      const el = document.createElement('div');
+      el.dataset.id = s.id;
+      el.className = `seat pk ${s.isBot ? 'bot' : ''} ${isTurn ? 'turn' : ''} ${folded ? 'folded' : ''} ${row && row.delta > 0 ? 'winner' : ''}`;
+      el.style.left = x + '%';
+      el.style.top = y + '%';
+      let tag = '';
+      if (!p) tag = t.phase === 'playing' ? 'чекає' : '';
+      else if (row) tag = row.delta > 0 ? `${row.label ? row.label + ' · ' : ''}${signed(row.delta)}` : row.folded ? 'Фолд' : (row.label || '');
+      else tag = folded ? 'Фолд' : p.last || (p.status === 'allin' ? 'Олл-ін' : '');
+      const blind = h ? (h.sbId === s.id ? 'SB' : h.bbId === s.id ? 'BB' : '') : '';
+      const cards = p ? p.cards.map((c) => cardHTML(c, `sm ${newDeal ? 'deal' : ''}`)).join('') : '';
+      el.innerHTML = `
+        ${p && p.bet > 0 ? `<div class="bet">${fmt(p.bet)}</div>` : ''}
+        ${h && h.buttonId === s.id ? '<div class="dbtn">D</div>' : ''}
+        <div class="ava">${esc((s.name || '?').replace('Бот ', '')[0])}<div class="ring"></div></div>
+        <div class="nm">${esc(s.name)}${blind ? `<span class="blind">${blind}</span>` : ''}</div>
+        <div class="st">${fmt(p ? p.stack : s.stack)}</div>
+        <div class="cards">${cards}</div>
+        ${tag ? `<div class="tag">${esc(tag)}</div>` : ''}`;
+      felt.appendChild(el);
+    });
+
+    // centre
+    const mp = hp.get(me);
+    const myRow = rowMap.get(me);
+    $('potLabel').textContent = h ? `Банк · ${STREET_RU[h.street] || ''}` : 'Банк';
+    $('pot').textContent = fmt(h ? h.pot : 0);
+    let status = '';
+    if (t.phase === 'waiting') status = 'Чекаємо…';
+    else if (t.phase === 'countdown') status = 'Роздача…';
+    else if (t.phase === 'playing' && h) {
+      if (h.phase === 'runout') status = 'Відкриваємо карти…';
+      else {
+        const turnSeat = t.seats.find((x) => x.id === h.turnId);
+        status = h.turnId === me ? 'Ваш хід' : turnSeat ? `Хід: ${esc(turnSeat.name)}` : '';
+      }
+      if (!mp) status += '<div class="round-info">Ви зіграєте наступну роздачу</div>';
+    } else if (t.phase === 'result' && result) {
+      const d = myRow?.delta;
+      status = d == null ? 'Роздача завершена' : d > 0 ? `Ви виграли ${fmt(d)}` : d < 0 ? `Ви програли ${fmt(-d)}` : 'Ви в нулі';
+    }
+    $('status').innerHTML = status;
+
+    // me
+    const mySeat = t.seats.find((x) => x.id === me);
+    $('meName').textContent = state.user?.name || '';
+    const mark = h && h.buttonId === me ? ' · кнопка' : h && h.sbId === me ? ' · SB' : h && h.bbId === me ? ' · BB' : '';
+    $('meStack').textContent = `Фішки за столом: ${fmt(mp ? mp.stack : mySeat?.stack || 0)}${mp?.bet ? ` · ставка ${fmt(mp.bet)}` : ''}${mark}`;
+    $('me').classList.toggle('folded', mp?.status === 'folded');
+    if (mp && mp.cards.length) {
+      $('meCards').innerHTML = mp.cards.map((c) => cardHTML(c, newDeal ? 'deal' : '')).join('');
+      const lbl = h.best || (mp.status === 'allin' ? 'Олл-ін' : mp.last || '');
+      $('meScore').textContent = lbl;
+      $('meScore').classList.toggle('hidden', !lbl);
+    } else {
+      $('meCards').innerHTML = '';
+      $('meScore').classList.add('hidden');
+    }
+    $('tableTitle').textContent = `Покер · ${t.private ? 'Приватний стіл' : t.name} · блайнди ${fmt(Math.max(1, Math.floor(t.ante / 2)))}/${fmt(t.ante)}`;
+    $('invite').classList.toggle('hidden', !t.private);
+    if (t.private) $('tableCode').textContent = t.code;
+    $('addBotBtn').disabled = t.seats.length >= t.maxSeats;
+
+    // actions
+    const lg = h?.legal;
+    $('betPanel').classList.add('hidden');
+    $('actionsPk').classList.remove('hidden');
+    $('actionsPk').classList.toggle('waiting', !lg);
+    const key = lg ? `${h.seedHash}:${h.street}:${lg.currentBet}:${h.turnId}` : null;
+    if (key !== pkTurnKey) { state.pkRaiseOpen = false; pkTurnKey = key; }
+    $('pkCall').textContent = lg && lg.canCall ? `Колл ${fmt(lg.callAmount)}` : 'Чек';
+    $('pkRaiseBtn').textContent = lg && lg.currentBet === 0 ? 'Ставка' : 'Рейз';
+    $('pkRaiseBtn').disabled = !lg?.canRaise;
+    $('pkFold').disabled = !lg;
+    $('pkCall').disabled = !lg;
+    if (lg && lg.canCall && lg.callAmount >= (mp?.stack || 0)) $('pkCall').textContent = `Олл-ін ${fmt(lg.callAmount)}`;
+    const showRaise = !!lg?.canRaise && state.pkRaiseOpen;
+    $('pkRaisePanel').classList.toggle('hidden', !showRaise);
+    $('actionsPk').classList.toggle('hidden', showRaise);
+    if (showRaise) setupPkRaise(h, lg);
+    if (lg) { if (pkNotifyKey !== key) haptic('warning'); pkNotifyKey = key; }
+
+    if (t.phase === 'result' && result) renderPokerResult(result, h);
+    else $('result').classList.add('hidden');
+  }
+  let pkNotifyKey = null;
+
+  let pkRaiseKey = null;
+  function setupPkRaise(h, lg) {
+    const r = $('pkRaiseRange');
+    const k = `${h.seedHash}:${h.street}:${lg.minRaiseTo}:${lg.maxRaiseTo}`;
+    if (k !== pkRaiseKey) {
+      pkRaiseKey = k;
+      r.min = lg.minRaiseTo;
+      r.max = lg.maxRaiseTo;
+      r.step = Math.max(1, h.sb);
+      r.value = lg.minRaiseTo;
+      $('pkRaiseHint').textContent = `Від ${fmt(lg.minRaiseTo)} до ${fmt(lg.maxRaiseTo)} · банк ${fmt(h.pot)}`;
+    }
+    updatePkRaiseVal();
+  }
+  function updatePkRaiseVal() {
+    const lg = state.table?.hand?.legal;
+    if (!lg) return;
+    let v = Number($('pkRaiseRange').value);
+    if (v >= lg.maxRaiseTo - Number($('pkRaiseRange').step) / 2) v = lg.maxRaiseTo;
+    v = Math.max(lg.minRaiseTo, Math.min(lg.maxRaiseTo, v));
+    const allin = v >= lg.maxRaiseTo;
+    $('pkRaiseVal').textContent = fmt(v);
+    $('pkRaiseTitle').textContent = lg.currentBet === 0 ? 'Ставка' : 'Рейз до';
+    $('pkRaiseConfirm').textContent = allin ? `Олл-ін ${fmt(v)}` : `${lg.currentBet === 0 ? 'Поставити' : 'Рейз до'} ${fmt(v)}`;
+    $('pkRaiseConfirm').dataset.v = v;
+  }
+  $('pkRaiseRange').addEventListener('input', updatePkRaiseVal);
+  document.querySelector('#pkRaisePanel .pk-quick').addEventListener('click', (e) => {
+    const q = e.target.dataset.q;
+    const h = state.table?.hand;
+    const lg = h?.legal;
+    if (!q || !lg?.canRaise) return;
+    $('pkRaiseRange').value = pkAmounts(h, lg)[q];
+    updatePkRaiseVal();
+  });
+  $('pkRaiseBtn').addEventListener('click', () => { tap(); state.pkRaiseOpen = true; renderTable(); });
+  $('pkRaiseCancel').addEventListener('click', () => { tap(); state.pkRaiseOpen = false; renderTable(); });
+  $('pkRaiseConfirm').addEventListener('click', () => {
+    const lg = state.table?.hand?.legal;
+    if (!lg) return;
+    tap();
+    const v = Number($('pkRaiseConfirm').dataset.v);
+    state.pkRaiseOpen = false;
+    send(v >= lg.maxRaiseTo ? { t: 'act', type: 'allin' } : { t: 'act', type: 'raise', amount: v });
+  });
+  $('pkFold').addEventListener('click', () => { tap(); send({ t: 'act', type: 'fold' }); });
+  $('pkCall').addEventListener('click', () => {
+    tap();
+    send({ t: 'act', type: state.table?.hand?.legal?.canCall ? 'call' : 'check' });
+  });
+
+  let lastPkResultKey = null;
+  function renderPokerResult(r, h) {
+    const key = 'k' + r.seed;
+    if (key === lastPkResultKey && !$('result').classList.contains('hidden')) return;
+    const first = key !== lastPkResultKey;
+    lastPkResultKey = key;
+    const me = state.table.meId;
+    const mine = r.rows.find((x) => x.id === me);
+    const d = mine?.delta;
+    $('resultTitle').innerHTML = d == null ? 'Роздача завершена' : d > 0 ? `Ви виграли ${fmt(d)}!` : d < 0 ? `Ви програли ${fmt(-d)}` : 'Ви в нулі';
+    const row = (name, tagline, cards, label, delta, win) => `
+      <div class="rhand ${win ? 'win' : ''}">
+        <div class="who">${esc(name)}${tagline ? `<small>${tagline}</small>` : ''}</div>
+        <div class="cards">${cards.map((c) => cardHTML(c)).join('')}</div>
+        <div class="pts">${esc(label || '')}${delta == null ? '' : `<span class="d ${delta > 0 ? 'plus' : delta < 0 ? 'minus' : ''}">${signed(delta)}</span>`}</div>
+      </div>`;
+    let html = r.board.length ? row('Стіл', '', r.board, '', null, false) : '';
+    if (r.showdown) {
+      html += r.rows.filter((x) => x.cards).sort((a, b) => b.delta - a.delta)
+        .map((x) => row(nameOf(x.id), `внесено ${fmt(x.total)}`, x.cards, x.label, x.delta, x.delta > 0)).join('');
+      const folded = r.rows.filter((x) => x.folded).map((x) => nameOf(x.id));
+      if (folded.length) html += `<p class="muted small" style="text-align:center">Спасували: ${esc(folded.join(', '))}</p>`;
+    } else {
+      const w = r.rows.find((x) => x.delta > 0);
+      html += w ? `<p style="text-align:center"><b>${esc(nameOf(w.id))}</b> забирає банк ${signed(w.delta)}</p>` : '';
+      html += '<p class="muted small" style="text-align:center">Усі інші спасували, карти не відкривали.</p>';
+    }
+    $('resultHands').innerHTML = html;
+    $('sheetJoin').classList.add('hidden');
+    $('fairHash').textContent = h?.seedHash || '—';
+    $('fairSeed').textContent = r.seed || '—';
+    $('result').classList.remove('hidden');
+    if (first) haptic(d > 0 ? 'success' : d < 0 ? 'error' : 'warning');
+  }
+
   // ---------- «Дурак» table ----------
   const D_ROLE = { attack: 'Атакуйте', throwin: 'Підкидайте або «Бито»', defend: 'Відбивайтесь' };
   state.dsel = [];
@@ -1263,7 +1491,10 @@
     const ochko = state.table?.game === 'ochko';
     const durak = state.table?.game === 'durak';
     const bj = state.table?.game === 'blackjack';
-    const inHand = bj
+    const pk = state.table?.game === 'poker';
+    const inHand = pk
+      ? h && state.table.phase === 'playing' && h.players.some((p) => p.id === state.table.meId && p.status !== 'folded')
+      : bj
       ? h && state.table.phase === 'playing' && h.players.some((p) => p.id === state.table.meId && ['bet', 'playing', 'stand', 'blackjack'].includes(p.status))
       : durak
       ? h && state.table.phase === 'playing' && !h.result && h.players.some((p) => p.id === state.table.meId && !p.out)
@@ -1272,7 +1503,7 @@
       : h && state.table.phase === 'playing' && h.players.some((p) => p.id === state.table.meId && !p.folded);
     const go = () => send({ t: 'leave' });
     if (!inHand) return go();
-    const text = durak ? 'Ви зараз у грі, ваше анте залишиться в банку, а за вас дограє бот. Вийти?' : ochko || bj ? 'Ви зараз у роздачі, ваша ставка залишиться в грі. Вийти?' : 'Ви зараз у роздачі. Вийти й спасувати?';
+    const text = pk ? 'Ви зараз у роздачі: карти будуть скинуті, а внесені фішки залишаться в банку. Вийти?' : durak ? 'Ви зараз у грі, ваше анте залишиться в банку, а за вас дограє бот. Вийти?' : ochko || bj ? 'Ви зараз у роздачі, ваша ставка залишиться в грі. Вийти?' : 'Ви зараз у роздачі. Вийти й спасувати?';
     try {
       if (tg?.showConfirm) return tg.showConfirm(text, (ok) => ok && go());
     } catch { /* old Telegram clients don't support popups */ }
