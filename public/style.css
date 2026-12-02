@@ -503,3 +503,56 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
 .game-grid .tile:last-child:nth-child(odd) { grid-column: 1 / -1; aspect-ratio: 2.4 / 1; }
 .game-grid .tile:last-child:nth-child(odd) .tile-art { width: 44%; left: auto; right: 6%; }
 #privGame .seg-btn { font-size: 12px; padding: 10px 2px; }
+
+/* ---------- solo games: Plinko, Ракета, Вгору/Вниз ---------- */
+#solo { padding-top: 12px; padding-bottom: calc(28px + env(safe-area-inset-bottom)); gap: 12px; }
+.solo-view { display: flex; flex-direction: column; gap: 12px; }
+.mult-hist { display: flex; gap: 6px; overflow: hidden; min-height: 30px; align-items: center; }
+.mh { flex: none; font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line);
+  color: var(--muted); font-variant-numeric: tabular-nums; }
+.mh.win { color: var(--green); border-color: rgba(127, 209, 139, .4); background: rgba(127, 209, 139, .08); }
+.mh.loss { color: #ec7a70; border-color: rgba(226, 87, 76, .4); background: rgba(226, 87, 76, .08); }
+.mh.mid { color: var(--gold); border-color: var(--gold-line); background: var(--gold-faint); }
+.stage { position: relative; border: 1px solid var(--gold-faint); border-radius: 18px; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 0%, var(--tint-c) 0%, #0a0a0a 60%, #050505 100%); }
+.stage canvas { display: block; }
+.solo-ctl { display: flex; flex-direction: column; gap: 10px; }
+.solo-ctl .opt-title { margin: 2px 0 6px; }
+.bet-row { display: flex; gap: 8px; align-items: center; }
+.bet-input { flex: 1; min-width: 0; background: #000; border: 1px solid var(--gold-line); border-radius: 12px; color: var(--gold);
+  padding: 10px 10px; font: 700 17px 'Manrope', sans-serif; text-align: center; font-variant-numeric: tabular-nums; }
+.bet-input::placeholder { color: #4a463f; font-weight: 500; font-size: 14px; }
+.bet-input:disabled, .seg-btn:disabled { opacity: .45; }
+.btn.big { padding: 17px 12px; font-size: 17px; }
+.btn.cash { background: linear-gradient(180deg, #a9e7b2, #5fbd6e 60%, #3f9a50); color: #07220d; box-shadow: 0 6px 18px rgba(95, 189, 110, .25); }
+.btn.on { border-color: var(--gold); color: var(--gold); }
+.btn.up { background: linear-gradient(180deg, #a9e7b2, #5fbd6e 60%, #3f9a50); color: #07220d; }
+.btn.down { background: linear-gradient(180deg, #f1998f, #e2574c 60%, #b83b31); color: #2a0805; }
+.btn.up:disabled, .btn.down:disabled { opacity: .35; }
+
+.pl-stage { padding: 0; }
+.cr-over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; pointer-events: none; padding: 0 14px; }
+.cr-mult { font-size: 56px; font-weight: 800; letter-spacing: -1px; font-variant-numeric: tabular-nums; color: var(--text); text-shadow: 0 2px 16px rgba(0, 0, 0, .8); }
+.cr-mult.run { color: var(--gold); }
+.cr-mult.win { color: var(--green); }
+.cr-mult.lose { color: #ec7a70; }
+.cr-note { font-size: 12.5px; color: var(--muted); margin-top: 2px; text-shadow: 0 1px 8px #000; }
+
+.tr-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.tr-price { font-size: 30px; font-weight: 800; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+.tr-pnl { text-align: right; font-variant-numeric: tabular-nums; }
+.tr-pnl .v { font-size: 22px; font-weight: 800; }
+.tr-pnl .k { font-size: 12px; font-weight: 700; }
+.win { color: var(--green); } .loss { color: #ec7a70; }
+.lev-seg .seg-btn { padding: 10px 0; font-size: 13px; }
+.tr-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tr-banner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, .6); pointer-events: none; animation: bannerIn .25s ease-out; }
+.tr-banner .b-t { font-size: 15px; font-weight: 700; color: var(--muted); }
+.tr-banner .b-v { font-size: 44px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tr-banner.win .b-v { color: var(--green); } .tr-banner.loss .b-v { color: #ec7a70; }
+@keyframes bannerIn { from { opacity: 0; transform: scale(.94); } }
+.solo-fair code { display: block; margin-top: 3px; }
+.solo-fair .btn { margin-top: 8px; }
+.solo-grid .tile .tile-art { width: 62%; }

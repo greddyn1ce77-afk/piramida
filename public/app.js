@@ -5,7 +5,7 @@
   const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
   const RANK = { J: 'В', Q: 'Д', K: 'К', A: 'Т' };
   const JOKER = '7C';
-  const CLIENT_VERSION = 8;
+  const CLIENT_VERSION = 9;
 
   const state = { user: null, devMode: false, screen: 'loader', tab: 'lobby', game: (() => { try { return localStorage.getItem('piramida_game') || 'seka'; } catch { return 'seka'; } })(), lobby: null, table: null, history: null, clockOffset: 0, prevHandKey: null, raiseOpen: false };
   const startQ = new URLSearchParams(location.search);
@@ -211,15 +211,15 @@
     state.screen = screen;
     if (TABS.includes(screen)) state.tab = screen;
     $('loader').classList.toggle('hidden', screen !== 'loader');
-    for (const id of [...TABS, 'table']) $(id).classList.toggle('hidden', screen !== id);
-    const atTable = screen === 'table';
+    for (const id of [...TABS, 'table', 'solo']) $(id).classList.toggle('hidden', screen !== id);
+    const atTable = screen === 'table' || screen === 'solo'; // both have the top bar with a back button
     $('topbar').classList.toggle('hidden', !atTable);
     $('tabbar').classList.toggle('hidden', !TABS.includes(screen));
     document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === screen));
     $('backBtn').classList.toggle('hidden', !atTable || !!tg?.initData);
     if (tg?.initData) atTable ? tg.BackButton.show() : tg.BackButton.hide();
     if (!atTable) $('result').classList.add('hidden');
-    if (atTable) closeSheets();
+    if (screen === 'table') closeSheets();
   }
 
   function setBalance(n) {
@@ -301,7 +301,10 @@
         renderLobby();
         renderProfile();
         renderLook();
-        if (!TABS.includes(state.screen)) show(state.tab);
+        if (state.soloOpen) {
+          // after a reconnect go back to the solo game and ask for its state again
+          if (state.screen === 'loader') { show('solo'); window.PiramidaSolo?.resync(); }
+        } else if (!TABS.includes(state.screen)) show(state.tab);
         if (state.startCode) {
           send({ t: 'joinCode', code: state.startCode });
           state.startCode = null;
@@ -318,6 +321,9 @@
         state.history = m;
         renderHistory();
         break;
+      case 'solo':
+        window.PiramidaSolo?.onMessage(m);
+        break;
       case 'error':
         toast(m.message);
         haptic('error');
@@ -330,6 +336,7 @@
     return `<span class="dots">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
   }
 
+  const SOLO_NAMES = { plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз' };
   const GAME_NAMES = { seka: 'Сєка', ochko: '21', durak: 'Дурак', blackjack: 'Блекджек', poker: 'Покер' };
   const GAME_META = { poker: 'Техаський холдем · до 6 гравців', blackjack: 'Проти дилера · до 5 гравців', seka: '3 карти · до 6 гравців', ochko: 'Очко з банкіром · до 6 гравців', durak: 'Підкидний і перевідний · до 6 гравців' };
   function setGame(g) {
@@ -422,11 +429,12 @@
       lastDay = day;
       const time = new Date(e.ts).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
       const cls = e.delta > 0 ? 'win' : e.delta < 0 ? 'loss' : '';
+      const isSolo = !!SOLO_NAMES[e.game];
       const where = e.private ? 'Приватний стіл' : e.table;
-      const sub = [time, `анте ${fmt(e.ante)}`, e.folded ? 'пас' : e.combo ? esc(e.combo) : ''].filter(Boolean).join(' · ');
+      const sub = [time, `${isSolo ? 'ставка' : 'анте'} ${fmt(e.ante)}`, e.folded ? 'пас' : e.combo ? esc(e.combo) : ''].filter(Boolean).join(' · ');
       return `${head}<div class="hrow ${cls}">
         <div class="h-ico">${e.delta > 0 ? '♛' : e.folded ? '✕' : '♠'}</div>
-        <div class="h-main"><div class="h-title">${esc(GAME_NAMES[e.game] || e.game)} · ${esc(where)}</div><div class="h-sub">${sub}</div></div>
+        <div class="h-main"><div class="h-title">${isSolo ? esc(SOLO_NAMES[e.game]) : `${esc(GAME_NAMES[e.game] || e.game)} · ${esc(where)}`}</div><div class="h-sub">${sub}</div></div>
         <div class="h-delta">${e.delta > 0 ? '+' : e.delta < 0 ? '−' : ''}${fmt(Math.abs(e.delta))}</div>
       </div>`;
     }).join('');
@@ -1489,6 +1497,7 @@
   $('backBtn').addEventListener('click', leaveTable);
 
   function leaveTable() {
+    if (state.screen === 'solo') return window.PiramidaSolo?.leave();
     const h = state.table?.hand;
     const ochko = state.table?.game === 'ochko';
     const durak = state.table?.game === 'durak';
@@ -1701,6 +1710,9 @@
       else { await navigator.clipboard.writeText(link); toast('Посилання скопійовано'); }
     } catch { /* user cancelled */ }
   });
+
+  // helpers for solo.js (Plinko, Ракета, Вгору/Вниз)
+  window.PiramidaApp = { $, send, toast, tap, haptic, setBalance, fmt, esc, show, state, tg };
 
   connect();
 })();

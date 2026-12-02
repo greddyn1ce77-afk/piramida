@@ -145,6 +145,34 @@
       <h2 class="h-section" id="tablesTitle">Столи</h2>
       <div id="tableList" class="table-list"></div>
 
+      <h2 class="h-section">Швидкі ігри</h2>
+      <div class="tile-grid game-grid solo-grid" id="soloTiles">
+        <button class="tile" data-solo="plinko">
+          <span class="tile-title">Plinko</span>
+          <span class="tile-sub">Куля крізь штифти</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g fill="currentColor" opacity=".75"><circle cx="80" cy="38" r="3"/><circle cx="62" cy="58" r="3"/><circle cx="98" cy="58" r="3"/><circle cx="44" cy="78" r="3"/><circle cx="80" cy="78" r="3"/><circle cx="116" cy="78" r="3"/><circle cx="26" cy="98" r="3"/><circle cx="62" cy="98" r="3"/><circle cx="98" cy="98" r="3"/><circle cx="134" cy="98" r="3"/></g>
+            <circle cx="71" cy="20" r="7" fill="url(#goldG)"/>
+          </svg>
+        </button>
+        <button class="tile" data-solo="crash">
+          <span class="tile-title">Ракета</span>
+          <span class="tile-sub">Забери до вибуху</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <path d="M14 108 C60 104 98 84 128 30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="5 5" opacity=".6"/>
+            <g transform="translate(128 30) rotate(32)"><path d="M0 -20 C9 -10 9 6 6 14 H-6 C-9 6 -9 -10 0 -20Z" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="2"/><circle cx="0" cy="-3" r="3.5" fill="currentColor"/><path d="M-6 8 L-13 17 L-6 14Z M6 8 L13 17 L6 14Z" fill="url(#goldG)"/><path d="M-3 16 L0 27 L3 16Z" fill="currentColor" opacity=".8"/></g>
+          </svg>
+        </button>
+        <button class="tile" data-solo="trade">
+          <span class="tile-title">Вгору/Вниз</span>
+          <span class="tile-sub">Ціна з плечем</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <path d="M12 96 L36 74 L52 86 L78 54 L96 66 L124 30 L144 40" fill="none" stroke="url(#goldG)" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M144 22 L152 34 H136Z" fill="currentColor"/>
+          </svg>
+        </button>
+      </div>
+
       <h2 class="h-section">Приватний стіл</h2>
       <div class="tile-grid">
         <button class="tile" id="tileCreate">
@@ -265,7 +293,7 @@
       </details>
       <details class="panel">
         <summary>Чесна гра</summary>
-        <p class="small muted">Перед кожною роздачею сервер показує хеш колоди. Після роздачі відкривається ключ: sha256(ключ) має дорівнювати хешу, а з ключа відновлюється порядок карт (HMAC-SHA256 + Fisher–Yates). Так видно, що колоду не підмінили під час гри.</p>
+        <p class="small muted">Перед кожною роздачею сервер показує хеш колоди. Після роздачі відкривається ключ: sha256(ключ) має дорівнювати хешу, а з ключа відновлюється порядок карт (HMAC-SHA256 + Fisher–Yates). Так видно, що колоду не підмінили під час гри. У швидких іграх (Plinko, «Ракета», «Вгору/Вниз») так само: хеш наступного раунду видно до ставки, а ключ відкривається після раунду.</p>
       </details>
       <p class="muted xs center-t">Справжні гроші не використовуються.</p>
     </main>
@@ -398,6 +426,156 @@
       </section>
     </main>
 
+    <!-- SOLO GAMES (against the house) -->
+    <main id="solo" class="screen hidden">
+      <!-- PLINKO -->
+      <section class="solo-view hidden" id="soloPlinko">
+        <div class="mult-hist" id="plHist"></div>
+        <div class="stage pl-stage"><canvas id="plCanvas"></canvas></div>
+        <div class="solo-ctl">
+          <div class="opt-title">Ризик</div>
+          <div class="seg" id="plRisk">
+            <button class="seg-btn" data-risk="low">Низький</button>
+            <button class="seg-btn active" data-risk="mid">Середній</button>
+            <button class="seg-btn" data-risk="high">Експерт</button>
+          </div>
+          <div class="raise-row"><span class="muted">Рядів штифтів</span><b id="plRowsVal">12</b></div>
+          <input type="range" id="plRows" min="8" max="16" step="1" value="12">
+          <div class="bet-box">
+            <div class="opt-title">Ставка</div>
+            <div class="bet-row">
+              <button class="btn sm ghost" data-bet="half">½</button>
+              <input class="bet-input" id="plBet" type="number" inputmode="numeric" min="10" max="5000" value="50">
+              <button class="btn sm ghost" data-bet="dbl">2×</button>
+              <button class="btn sm ghost" data-bet="max">Макс</button>
+            </div>
+          </div>
+          <button class="btn gold block big" id="plGo">Кинути кулю</button>
+        </div>
+        <details class="panel">
+          <summary>Правила «Plinko»</summary>
+          <ul>
+            <li>Куля падає крізь ряди штифтів і на кожному вирішує — вліво чи вправо (50 на 50). Де вона зупиниться внизу, такий множник і множить вашу ставку.</li>
+            <li>Посередині множники малі (часто менше за 1), по краях великі, а ймовірність потрапити на край дуже мала.</li>
+            <li><b>Ризик</b> змінює розподіл: чим вищий, тим менше посередині і більше по краях. <b>Рядів</b> більше — край ще рідше й ще більший.</li>
+            <li>Повернення на дистанції — рівно <b>97%</b> для кожного ризику й числа рядів. Можна кидати кілька куль поспіль.</li>
+          </ul>
+        </details>
+      </section>
+
+      <!-- РАКЕТА -->
+      <section class="solo-view hidden" id="soloCrash">
+        <div class="mult-hist" id="crHist"></div>
+        <div class="stage cr-stage">
+          <canvas id="crCanvas"></canvas>
+          <div class="cr-over">
+            <div class="cr-mult" id="crMult">1.00×</div>
+            <div class="cr-note" id="crNote">Зробіть ставку й запустіть ракету</div>
+          </div>
+        </div>
+        <div class="solo-ctl">
+          <div class="bet-box">
+            <div class="opt-title">Ставка</div>
+            <div class="bet-row">
+              <button class="btn sm ghost" data-bet="half">½</button>
+              <input class="bet-input" id="crBet" type="number" inputmode="numeric" min="10" max="5000" value="50">
+              <button class="btn sm ghost" data-bet="dbl">2×</button>
+              <button class="btn sm ghost" data-bet="max">Макс</button>
+            </div>
+          </div>
+          <div class="bet-box">
+            <div class="opt-title">Авто-вивід на множнику (необов'язково)</div>
+            <div class="bet-row">
+              <input class="bet-input" id="crAuto" type="number" inputmode="decimal" min="1.01" max="1000" step="0.01" placeholder="наприклад 2.00">
+              <button class="btn sm ghost" data-auto="1.5">1.5×</button>
+              <button class="btn sm ghost" data-auto="2">2×</button>
+              <button class="btn sm ghost" data-auto="5">5×</button>
+            </div>
+          </div>
+          <button class="btn gold block big" id="crGo">Старт</button>
+          <button class="btn ghost block" id="crRepeat">Автоповтор: вимк</button>
+        </div>
+        <details class="panel">
+          <summary>Правила «Ракети»</summary>
+          <ul>
+            <li>Після ставки ракета злітає, а множник росте. Натисніть <b>Забрати</b> до вибуху — отримаєте ставку, помножену на поточний множник.</li>
+            <li>Не встигли — ракета вибухає, і ставка згоряє. Момент вибуху прихований, він визначається наперед і відкривається після раунду.</li>
+            <li>У вас особистий раунд: ніхто не чекає й ніхто не впливає на вибух.</li>
+            <li><b>Авто-вивід</b> сам забере виграш на потрібному множнику, навіть якщо ви згорнули застосунок. Раунд іде на сервері й закінчується без вас.</li>
+            <li>Шанс дожити до множника M дорівнює 97% / M, тож на дистанції повертається <b>97%</b>, як би ви не грали. Іноді ракета вибухає одразу (1.00×).</li>
+          </ul>
+        </details>
+      </section>
+
+      <!-- ВГОРУ/ВНИЗ -->
+      <section class="solo-view hidden" id="soloTrade">
+        <div class="tr-top">
+          <div>
+            <div class="tr-price" id="trPrice">—</div>
+            <div class="muted xs" id="trTag">Демо-графік · ціна симульована</div>
+          </div>
+          <div class="tr-pnl" id="trPnl"></div>
+        </div>
+        <div class="stage tr-stage"><canvas id="trCanvas"></canvas><div class="tr-banner hidden" id="trBanner"></div></div>
+        <div class="solo-ctl">
+          <div class="opt-title">Плече</div>
+          <div class="seg lev-seg" id="trLev">
+            <button class="seg-btn" data-lev="2">2×</button>
+            <button class="seg-btn" data-lev="5">5×</button>
+            <button class="seg-btn" data-lev="10">10×</button>
+            <button class="seg-btn" data-lev="25">25×</button>
+            <button class="seg-btn active" data-lev="50">50×</button>
+            <button class="seg-btn" data-lev="100">100×</button>
+          </div>
+          <div class="small muted" id="trLevNote"></div>
+          <div class="bet-box">
+            <div class="opt-title">Ставка</div>
+            <div class="bet-row">
+              <button class="btn sm ghost" data-bet="half">½</button>
+              <input class="bet-input" id="trBet" type="number" inputmode="numeric" min="10" max="5000" value="50">
+              <button class="btn sm ghost" data-bet="dbl">2×</button>
+              <button class="btn sm ghost" data-bet="max">Макс</button>
+            </div>
+          </div>
+          <div class="bet-box">
+            <div class="opt-title">Авто-вихід, коли позиція варта ×… від ставки (необов'язково)</div>
+            <div class="bet-row">
+              <input class="bet-input" id="trTp" type="number" inputmode="decimal" min="1.05" max="500" step="0.05" placeholder="наприклад 2">
+              <button class="btn sm ghost" data-tp="1.5">1.5×</button>
+              <button class="btn sm ghost" data-tp="2">2×</button>
+              <button class="btn sm ghost" data-tp="3">3×</button>
+            </div>
+          </div>
+          <div class="tr-btns" id="trOpen">
+            <button class="btn up big" id="trUp">▲ Вгору</button>
+            <button class="btn down big" id="trDown">▼ Вниз</button>
+          </div>
+          <button class="btn gold block big hidden" id="trClose">Закрити позицію</button>
+        </div>
+        <details class="panel">
+          <summary>Правила «Вгору/Вниз»</summary>
+          <ul>
+            <li>Графік — <b>симульований</b> (не біржовий): ціна рухається випадково вгору й вниз, раунд можна перевірити після гри.</li>
+            <li>Оберіть напрям, плече й ставку. Ставка купує позицію вартістю 97% (комісія 3%), а плече множить кожен рух ціни у вашу сторону чи проти вас.</li>
+            <li>Позицію можна закрити будь-коли — ви отримаєте її поточну вартість. Якщо ціна зайде проти вас до <b>ціни ліквідації</b>, позиція згорає й ставка втрачена.</li>
+            <li>Чим більше плече, тим ближче ліквідація: при 50× це рух ціни проти вас на 2%, при 100× на 1%.</li>
+            <li><b>Авто-вихід</b> закриє позицію сам, коли її вартість дійде до вказаного множника ставки. Одна позиція тримається не довше 3 хвилин, потім закривається за поточною ціною.</li>
+            <li>Ціна — чесна «блукаюча»: вартість позиції в середньому не росте й не падає, тож на дистанції повертається <b>97%</b> за будь-якої стратегії.</li>
+          </ul>
+        </details>
+      </section>
+
+      <details class="panel fair solo-fair" id="soloFair">
+        <summary>Перевірити чесність раунду</summary>
+        <p class="small muted">Хеш наступного раунду (зафіксований до ставки): <code id="sfNext">—</code></p>
+        <p class="small muted">Останній раунд — ключ: <code id="sfSeed">—</code></p>
+        <p class="small muted">Хеш останнього раунду: <code id="sfHash">—</code></p>
+        <button class="btn sm ghost" id="sfCheck">Звірити sha256(ключ) з хешем</button>
+        <p class="small muted" id="sfRes"></p>
+        <p class="small muted" id="sfHow"></p>
+      </details>
+    </main>
+
     <!-- BOTTOM NAV -->
     <nav class="tabbar hidden" id="tabbar">
       <button class="tab active" data-tab="lobby"><svg><use href="#i-home"/></svg><span>Лобі</span></button>
@@ -480,5 +658,6 @@
     <div class="toast hidden" id="toast"></div>
   </div>
   <script src="app.js"></script>
+  <script src="solo.js"></script>
 </body>
 </html>

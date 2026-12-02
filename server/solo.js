@@ -1,0 +1,244 @@
+// Solo games against the house: Plinko, «Ракета» (crash) and «Вгору/Вниз» (leveraged price).
+// Every round is provably fair: before the bet the server shows sha256(seed) of the NEXT round,
+// the round is played out of that seed, and the seed is revealed with the result.
+// Rounds of «Ракета» and «Вгору/Вниз» keep running on server timers, so a dropped connection
+// can't dodge a loss: the bet is taken when the round starts and the payout is credited when it ends.
+'use strict';
+const crypto = require('crypto');
+const { newSeed, seedHash } = require('./engine');
+const plinko = require('./plinko');
+const crash = require('./crash');
+const trade = require('./trade');
+
+const BET_MIN = 10;
+const BET_MAX = 5000;
+const PLINKO_GAP_MS = 120;
+const RECENT_KEEP = 30;
+const GAMES = { plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз' };
+
+// Payouts are whole chips. Rounding the fraction up with probability = fraction (random draw
+// from the committed seed) keeps the expected payout exactly equal to the unrounded amount,
+// unlike floor (house-biased) or round (exploitable by picking the lucky fractions).
+function settle(amount, seed) {
+  const whole = Math.floor(amount + 1e-9);
+  const frac = amount - whole;
+  if (frac < 1e-9) return whole;
+  const h = crypto.createHmac('sha256', seed).update('round').digest();
+  const r = (h.readUInt32BE(0) * 2 ** 21 + (h.readUInt32BE(4) >>> 11)) / 2 ** 53;
+  return whole + (frac > r ? 1 : 0);
+}
+
+const round2 = (x) => Math.round(x * 100) / 100;
+
+class SoloHub {
+  constructor({ wallet, emit, now = () => Date.now() }) {
+    this.wallet = wallet;
+    this.emit = emit;       // (userId, message) => false when the player is offline
+    this.now = now;
+    this.users = new Map();
+  }
+
+  _u(id) {
+    let u = this.users.get(id);
+    if (!u) {
+      u = { seeds: {}, crash: null, trade: null, recent: { plinko: [], crash: [], trade: [] }, lastPlinko: 0 };
+      for (const g of Object.keys(GAMES)) this._commit(u, g);
+      this.users.set(id, u);
+    }
+    return u;
+  }
+
+  _commit(u, game) {
+    const seed = newSeed();
+    u.seeds[game] = { seed, hash: seedHash(seed) };
+  }
+
+  _take(id, bet) {
+    bet = Number(bet);
+    if (!Number.isInteger(bet) || bet < BET_MIN || bet > BET_MAX) throw new Error(`Ставка: від ${BET_MIN} до ${BET_MAX}`);
+    if (this.wallet.balance(id) < bet) throw new Error('Недостатньо фішок');
+    this.wallet.take(id, bet);
+    return bet;
+  }
+
+  _record(id, game, bet, payout, combo) {
+    if (typeof this.wallet.recordHand !== 'function') return;
+    this.wallet.recordHand(id, { ts: this.now(), game, table: GAMES[game], private: false,
+      ante: bet, delta: payout - bet, won: payout > bet, folded: false, combo });
+  }
+
+  _push(u, game, item) {
+    u.recent[game].unshift(item);
+    if (u.recent[game].length > RECENT_KEEP) u.recent[game].length = RECENT_KEEP;
+  }
+
+  // everything the client needs after (re)connecting
+  snapshot(id) {
+    const u = this._u(id);
+    return {
+      t: 'solo', ev: 'state', bounds: { min: BET_MIN, max: BET_MAX },
+      commits: { plinko: u.seeds.plinko.hash, crash: u.seeds.crash.hash, trade: u.seeds.trade.hash },
+      recent: u.recent,
+      plinkoTables: plinko.TABLES,
+      crash: u.crash && this._crashView(u.crash),
+      trade: u.trade && this._tradeView(u.trade),
+      balance: this.wallet.balance(id),
+    };
+  }
+
+  // ---------- Plinko ----------
+  plinko(id, { bet, risk, rows }) {
+    const u = this._u(id);
+    rows = Number(rows);
+    const tbl = plinko.table(risk, rows);
+    if (!tbl) throw new Error('Невірні параметри Plinko');
+    const t = this.now();
+    if (t - u.lastPlinko < PLINKO_GAP_MS) throw new Error('Занадто швидко');
+    bet = this._take(id, bet);
+    u.lastPlinko = t;
+    const { seed, hash } = u.seeds.plinko;
+    this._commit(u, 'plinko');
+    const { path, bin } = plinko.drop(seed, rows);
+    const mult = tbl[bin];
+    const payout = settle(bet * mult, seed);
+    if (payout > 0) this.wallet.give(id, payout);
+    this._record(id, 'plinko', bet, payout, `×${mult}`);
+    this._push(u, 'plinko', { mult, bin });
+    const msg = { t: 'solo', ev: 'plinko', bet, risk, rows, path, bin, mult, payout, seed, hash,
+      nextHash: u.seeds.plinko.hash, balance: this.wallet.balance(id) };
+    this.emit(id, msg);
+    return msg;
+  }
+
+  // ---------- Ракета ----------
+  _crashView(r) {
+    return { bet: r.bet, auto: r.auto, hash: r.hash, elapsed: this.now() - r.startTs };
+  }
+
+  crashStart(id, { bet, auto }) {
+    const u = this._u(id);
+    if (u.crash) throw new Error('Раунд уже триває');
+    if (auto != null && auto !== '') {
+      auto = round2(Number(auto));
+      if (!(auto >= crash.MIN_CASHOUT && auto <= crash.MAX_CRASH)) throw new Error(`Авто-вивід: від ${crash.MIN_CASHOUT} до ${crash.MAX_CRASH}`);
+    } else auto = null;
+    bet = this._take(id, bet);
+    const { seed, hash } = u.seeds.crash;
+    this._commit(u, 'crash');
+    const c = crash.crashPoint(seed);
+    const r = { seed, hash, bet, auto, c, startTs: this.now(), timer: null };
+    u.crash = r;
+    // when the round ends by itself: auto-cashout if it is reachable, otherwise the crash
+    if (auto && auto <= c) r.timer = setTimeout(() => this._crashEnd(id, auto), crash.timeFor(auto));
+    else r.timer = setTimeout(() => this._crashEnd(id, null), crash.timeFor(round2(c + 0.01)));
+    r.timer.unref?.();
+    this.emit(id, { t: 'solo', ev: 'crashStart', ...this._crashView(r), balance: this.wallet.balance(id), nextHash: u.seeds.crash.hash });
+  }
+
+  crashCashout(id) {
+    const u = this._u(id);
+    const r = u.crash;
+    if (!r) throw new Error('Немає активного раунду');
+    const x = crash.multiplierAt(this.now() - r.startTs);
+    if (x < crash.MIN_CASHOUT) throw new Error('Ще рано забирати');
+    this._crashEnd(id, x <= r.c ? x : null);
+  }
+
+  // cashed = multiplier the player got out at, or null when the rocket crashed first
+  _crashEnd(id, cashed) {
+    const u = this._u(id);
+    const r = u.crash;
+    if (!r) return;
+    clearTimeout(r.timer);
+    u.crash = null;
+    const payout = cashed ? settle(r.bet * cashed, r.seed) : 0;
+    if (payout > 0) this.wallet.give(id, payout);
+    this._record(id, 'crash', r.bet, payout, cashed ? `×${cashed.toFixed(2)}` : `💥 ${r.c.toFixed(2)}`);
+    this._push(u, 'crash', { c: r.c, win: !!cashed });
+    const sent = this.emit(id, { t: 'solo', ev: 'crashEnd', crash: r.c, cashed, bet: r.bet, payout, seed: r.seed, hash: r.hash,
+      nextHash: u.seeds.crash.hash, balance: this.wallet.balance(id) });
+    if (sent === false) this.release(id);
+  }
+
+  // ---------- Вгору/Вниз ----------
+  _tradeView(r) {
+    const k = r.k;
+    return { bet: r.bet, dir: r.dir, lev: r.lev, tp: r.tp, hash: r.hash, p0: r.p0, hist: r.hist, liq: r.liq,
+      ks: r.ks, k, price: trade.priceAt(r.p0, k), value: Math.floor(trade.value(r.bet, r.dir, r.lev, k)), tickMs: trade.TICK_MS,
+      maxTicks: trade.MAX_TICKS, capital: round2(trade.RTP * r.bet) };
+  }
+
+  tradeStart(id, { bet, dir, lev, tp }) {
+    const u = this._u(id);
+    if (u.trade) throw new Error('Позиція вже відкрита');
+    dir = Number(dir) > 0 ? 1 : Number(dir) < 0 ? -1 : 0;
+    if (!dir) throw new Error('Оберіть Вгору або Вниз');
+    lev = Number(lev);
+    if (!trade.LEVERAGES.includes(lev)) throw new Error('Невірне плече');
+    if (tp != null && tp !== '') {
+      tp = round2(Number(tp));
+      if (!(tp >= trade.MIN_TP && tp <= trade.MAX_TP)) throw new Error(`Авто-вихід: від ×${trade.MIN_TP} до ×${trade.MAX_TP}`);
+    } else tp = null;
+    bet = this._take(id, bet);
+    const { seed, hash } = u.seeds.trade;
+    this._commit(u, 'trade');
+    const w = trade.walks(seed);
+    const p0 = trade.entryPrice(seed);
+    const r = { seed, hash, bet, dir, lev, tp, p0, future: w.future, hist: trade.history(p0, w.past), liq: trade.liqPrice(p0, dir, lev),
+      k: 0, ks: [], timer: null };
+    u.trade = r;
+    r.timer = setInterval(() => this._tradeTick(id), trade.TICK_MS);
+    r.timer.unref?.();
+    this.emit(id, { t: 'solo', ev: 'tradeStart', ...this._tradeView(r), balance: this.wallet.balance(id), nextHash: u.seeds.trade.hash });
+  }
+
+  _tradeTick(id) {
+    const u = this._u(id);
+    const r = u.trade;
+    if (!r) return;
+    r.k += r.future[r.ks.length];
+    r.ks.push(r.k);
+    const raw = trade.value(r.bet, r.dir, r.lev, r.k);
+    if (raw <= 0) return this._tradeEnd(id, 'liquidated');
+    if (r.tp && raw >= r.tp * r.bet) return this._tradeEnd(id, 'tp');
+    if (r.ks.length >= trade.MAX_TICKS) return this._tradeEnd(id, 'time');
+    this.emit(id, { t: 'solo', ev: 'tick', k: r.k, price: trade.priceAt(r.p0, r.k), value: Math.floor(raw) });
+  }
+
+  tradeClose(id) {
+    if (!this._u(id).trade) throw new Error('Немає відкритої позиції');
+    this._tradeEnd(id, 'manual');
+  }
+
+  _tradeEnd(id, reason) {
+    const u = this._u(id);
+    const r = u.trade;
+    if (!r) return;
+    clearInterval(r.timer);
+    u.trade = null;
+    const raw = trade.value(r.bet, r.dir, r.lev, r.k);
+    const payout = reason === 'liquidated' ? 0 : settle(raw, r.seed);
+    if (payout > 0) this.wallet.give(id, payout);
+    this._record(id, 'trade', r.bet, payout, `${r.dir > 0 ? '▲' : '▼'} ×${r.lev}${reason === 'liquidated' ? ' · ліквідація' : ''}`);
+    this._push(u, 'trade', { dir: r.dir, lev: r.lev, delta: payout - r.bet });
+    const sent = this.emit(id, { t: 'solo', ev: 'tradeEnd', reason, k: r.k, price: trade.priceAt(r.p0, r.k), bet: r.bet, payout, seed: r.seed, hash: r.hash,
+      nextHash: u.seeds.trade.hash, balance: this.wallet.balance(id) });
+    if (sent === false) this.release(id);
+  }
+
+  // drop per-user state when nobody is playing (called when the client leaves for good)
+  release(id) {
+    const u = this.users.get(id);
+    if (u && !u.crash && !u.trade) this.users.delete(id);
+  }
+
+  destroy() {
+    for (const u of this.users.values()) {
+      if (u.crash) clearTimeout(u.crash.timer);
+      if (u.trade) clearInterval(u.trade.timer);
+    }
+    this.users.clear();
+  }
+}
+
+module.exports = { SoloHub, settle, BET_MIN, BET_MAX, GAMES };
