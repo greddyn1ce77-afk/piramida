@@ -5,15 +5,19 @@ const { botDecision, botBlindDecision, botWantsToLook, BOT_NAMES } = require('./
 
 const BUY_IN_ANTES = 50;     // buy-in = 50 antes
 const MIN_ANTES = 2;         // need at least 2 antes to be dealt in
+const CHAT_MAX = 120;        // chars per chat message
+const CHAT_GAP_MS = 2000;    // min gap between one player's messages
+const CHAT_KEEP = 50;        // messages kept per table
+let chatSeq = 0;
 
 let botCounter = 0;
 
 class Table {
   constructor({ id, game = 'seka', name, ante, wallet, onChange, maxSeats = 6, turnMs = 25000, startDelayMs = 3000,
     resultMs = 5000, svaraJoinMs = 9000, botDelayMs = [2500, 6000], autoBots = true, isPrivate = false, code = null,
-    inviteLink = null, rand = Math.random }) {
+    inviteLink = null, rand = Math.random, onChat = null }) {
     Object.assign(this, { id, game, name, ante, wallet, onChange, maxSeats, turnMs, startDelayMs, resultMs, svaraJoinMs,
-      botDelayMs, autoBots, isPrivate, code, inviteLink, rand });
+      botDelayMs, autoBots, isPrivate, code, inviteLink, rand, onChat });
     this.seats = [];
     this.hand = null;
     this.phase = 'waiting'; // waiting | countdown | playing | result
@@ -23,11 +27,31 @@ class Table {
     this.deadline = null;
     this.lastResult = null;
     this.leftStacks = new Map(); // stacks of players who left mid svara chain
+    this.chatLog = [];      // last CHAT_KEEP messages of this table
+    this.chatLast = new Map(); // userId → ts of the last message (rate limit)
     this.handStart = null;  // Map id → stack before the hand (kept through svara re-deals) for history
   }
 
   get humans() {
     return this.seats.filter((s) => !s.isBot);
+  }
+
+  // table chat: seated players only, plain text, rate limited
+  chat(userId, raw) {
+    const seat = this.seatOf(userId);
+    if (!seat || seat.isBot) throw new Error('Чат доступний лише за столом');
+    const text = String(raw ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, ' ').replace(/\s+/g, ' ').trim();
+    const chars = [...text];
+    if (chars.length === 0) return null;
+    if (chars.length > CHAT_MAX) throw new Error(`Повідомлення задовге (до ${CHAT_MAX} символів)`);
+    const now = Date.now();
+    if (now - (this.chatLast.get(userId) || 0) < CHAT_GAP_MS) throw new Error('Не так швидко');
+    this.chatLast.set(userId, now);
+    const entry = { id: ++chatSeq, ts: now, from: userId, name: seat.name, text };
+    this.chatLog.push(entry);
+    if (this.chatLog.length > CHAT_KEEP) this.chatLog.shift();
+    if (this.onChat) this.onChat(this, entry);
+    return entry;
   }
 
   seatOf(id) {
@@ -117,7 +141,7 @@ class Table {
       if (!s.isBot) this.wallet.give(s.id, s.stack);
     }
     this.seats = this.seats.filter((s) => !s.leaving);
-    if (this.humans.length === 0) this.seats = []; // bots leave an empty table
+    if (this.humans.length === 0) { this.seats = []; this.chatLog = []; this.chatLast.clear(); } // bots leave an empty table
     if (this.seats.length < 2 && (this.phase === 'waiting' || this.phase === 'countdown')) {
       this._clearTimer();
       this.phase = 'waiting';
@@ -330,4 +354,4 @@ class Table {
   }
 }
 
-module.exports = { Table, BUY_IN_ANTES, MIN_ANTES };
+module.exports = { CHAT_MAX, CHAT_GAP_MS, Table, BUY_IN_ANTES, MIN_ANTES };

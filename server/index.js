@@ -52,7 +52,7 @@ const TABLE_DEFS = [
 const GAMES = { seka: Table, ochko: OchkoTable, durak: DurakTable, blackjack: BlackjackTable };
 
 const tables = new Map(
-  TABLE_DEFS.map((d) => [d.id, new GAMES[d.game]({ ...d, wallet, onChange: broadcastTable,
+  TABLE_DEFS.map((d) => [d.id, new GAMES[d.game]({ ...d, wallet, onChange: broadcastTable, onChat: broadcastChat,
     ...(process.env.BOT_FAST ? { botDelayMs: [150, 300] } : {}) })]), // BOT_FAST: quick bots for UI tests
 );
 
@@ -79,6 +79,10 @@ function broadcastTable(table) {
       send(c.ws, lobbyPayload(c.user.id));
     }
   }
+}
+
+function broadcastChat(table, entry) {
+  for (const c of clients.values()) if (c.tableId === table.id) send(c.ws, { t: 'chat', m: entry });
 }
 
 // ---------- private tables ----------
@@ -108,7 +112,7 @@ function createPrivateTable(user, ante, game = 'seka', mode = 'podkidnoy') {
   }
   const code = newCode();
   const t = new GAMES[game]({
-    id: 'p_' + code, game, mode, name: `Приватний стіл ${code}`, ante, wallet, onChange: broadcastTable,
+    id: 'p_' + code, game, mode, name: `Приватний стіл ${code}`, ante, wallet, onChange: broadcastTable, onChat: broadcastChat,
     autoBots: false, isPrivate: true, code, inviteLink: inviteLinkFor(code),
   });
   t.ownerId = user.id;
@@ -137,6 +141,7 @@ function joinTable(c, t) {
   t.join(c.user);
   c.tableId = t.id;
   send(c.ws, { t: 'table', table: t.view(c.user.id), balance: wallet.balance(c.user.id) });
+  send(c.ws, { t: 'chatLog', log: t.chatLog });
 }
 
 function currentTable(c) {
@@ -177,6 +182,8 @@ function handle(c, msg) {
       return send(c.ws, lobbyPayload(c.user.id));
     case 'act':
       return currentTable(c).act(c.user.id, { type: msg.type, to: msg.to, amount: msg.amount, card: msg.card, cards: msg.cards, target: msg.target });
+    case 'chat':
+      return void currentTable(c).chat(c.user.id, msg.text);
     case 'addBot':
       return currentTable(c).addBot();
     case 'history':
@@ -254,7 +261,10 @@ wss.on('connection', (ws) => {
         // a cached old client: it can't show blind cards etc. — ask to reopen
         send(ws, { t: 'error', message: 'Вийшла нова версія гри. Закрийте її повністю і відкрийте знову.' });
       }
-      if (c.tableId) send(ws, { t: 'table', table: tables.get(c.tableId).view(user.id), balance: wallet.balance(user.id) });
+      if (c.tableId) {
+        send(ws, { t: 'table', table: tables.get(c.tableId).view(user.id), balance: wallet.balance(user.id) });
+        send(ws, { t: 'chatLog', log: tables.get(c.tableId).chatLog });
+      }
       else send(ws, lobbyPayload(user.id));
       return;
     }

@@ -346,6 +346,7 @@
       </section>
 
       <section class="table-tools" id="tools">
+        <button class="btn sm ghost" id="chatBtn">💬 Чат<span class="chat-badge hidden" id="chatBadge"></span></button>
         <button class="btn sm ghost" id="addBotBtn">+ Бот</button>
         <button class="btn sm ghost" id="leaveBtn">Вийти зі столу</button>
       </section>
@@ -391,6 +392,22 @@
     </div>
 
     <!-- RESULT -->
+    <div class="overlay hidden" id="chatSheet">
+      <div class="sheet chat-sheet">
+        <div class="chat-head">
+          <h3>Чат за столом</h3>
+          <button class="btn sm ghost" id="chatToggle">Вимкнути чат</button>
+          <button class="chat-x" id="chatClose" aria-label="Закрити">×</button>
+        </div>
+        <div class="chat-list" id="chatList"></div>
+        <div class="chat-quick" id="chatQuick"></div>
+        <form class="chat-form" id="chatForm" autocomplete="off">
+          <input id="chatInput" maxlength="120" placeholder="Повідомлення (до 120 символів)" enterkeyhint="send">
+          <button class="btn gold sm" type="submit" id="chatSend">Надіслати</button>
+        </form>
+      </div>
+    </div>
+
     <div class="overlay hidden" id="result">
       <div class="sheet">
         <h3 id="resultTitle"></h3>

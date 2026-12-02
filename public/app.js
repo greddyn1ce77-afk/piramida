@@ -277,9 +277,19 @@
         state.user = m.user;
         state.devMode = m.devMode;
         break;
+      case 'chatLog':
+        state.chat = m.log || [];
+        state.chatUnread = 0;
+        renderChat();
+        break;
+      case 'chat':
+        onChatMessage(m.m);
+        break;
       case 'lobby':
         state.lobby = m;
         state.table = null;
+        state.chat = [];
+        closeChat();
         setBalance(m.balance);
         if (!state.prefsSynced) {
           state.prefsSynced = true;
@@ -480,6 +490,11 @@
   }
 
   function renderTable() {
+    renderTableCore();
+    applyBubbles();
+  }
+
+  function renderTableCore() {
     const t = state.table;
     $('table').dataset.game = t.game || 'seka';
     $('me').classList.toggle('d-hand', t.game === 'durak');
@@ -511,6 +526,7 @@
       const [x, y] = pos[i] || [50, 50];
       const el = document.createElement('div');
       const isTurn = h && h.turnId === s.id && t.phase === 'playing';
+      el.dataset.id = s.id;
       el.className = `seat ${s.isBot ? 'bot' : ''} ${p?.folded ? 'folded' : ''} ${isTurn ? 'turn' : ''} ${winnerId === s.id ? 'winner' : ''}`;
       el.style.left = x + '%';
       el.style.top = y + '%';
@@ -624,6 +640,7 @@
       const d = deltaOf(s.id);
       const isTurn = !!h && t.phase === 'playing' && h.turnId === s.id;
       const el = document.createElement('div');
+      el.dataset.id = s.id;
       el.className = `seat ${s.isBot ? 'bot' : ''} ${p?.isBanker ? 'banker' : ''} ${isTurn ? 'turn' : ''} ${d > 0 ? 'winner' : ''}`;
       el.style.left = x + '%';
       el.style.top = y + '%';
@@ -812,6 +829,7 @@
       const [x, y] = pos[i] || [50, 50];
       const isTurn = !!h && t.phase === 'playing' && h.turnId === s.id;
       const el = document.createElement('div');
+      el.dataset.id = s.id;
       el.className = `seat bj ${s.isBot ? 'bot' : ''} ${isTurn ? 'turn' : ''} ${row && row.delta > 0 ? 'winner' : ''}`;
       el.style.left = x + '%';
       el.style.top = y + '%';
@@ -943,6 +961,7 @@
       const el = document.createElement('div');
       const isTurn = !!h && !result && h.turnId === s.id;
       const row = rowMap.get(s.id);
+      el.dataset.id = s.id;
       el.className = `seat ${s.isBot ? 'bot' : ''} ${isTurn ? 'turn' : ''} ${p && !p.out && h.defId === s.id ? 'def' : ''} ${p && !p.out && h.mainId === s.id ? 'att' : ''} ${p?.out ? 'out' : ''} ${row?.delta > 0 ? 'winner' : ''}`;
       el.style.left = x + '%';
       el.style.top = y + '%';
@@ -1259,6 +1278,124 @@
     } catch { /* old Telegram clients don't support popups */ }
     if (confirm(text)) go();
   }
+
+
+  // ---------- table chat ----------
+  const QUICK = ['Привіт 👋', 'Хід уже 😄', 'Гарна гра!', 'Ох…', 'Удачі 🍀', 'Дякую', '👍', '🔥', '😂', '😮'];
+  const BUBBLE_MS = 5000;
+  state.chat = [];
+  state.chatUnread = 0;
+  state.bubbles = new Map(); // userId → { text, until, fresh }
+  const loadSet = (k) => { try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')); } catch { return new Set(); } };
+  state.muted = loadSet('piramida_muted');
+  state.chatOff = (() => { try { return localStorage.getItem('piramida_chat_off') === '1'; } catch { return false; } })();
+  const saveMuted = () => { try { localStorage.setItem('piramida_muted', JSON.stringify([...state.muted])); } catch { /* ignore */ } };
+  const chatOpen = () => !$('chatSheet').classList.contains('hidden');
+
+  function openChat() {
+    $('chatSheet').classList.remove('hidden');
+    state.chatUnread = 0;
+    renderChat();
+    if (!state.chatOff && !('ontouchstart' in window)) $('chatInput').focus();
+  }
+  function closeChat() { $('chatSheet').classList.add('hidden'); }
+
+  function onChatMessage(m) {
+    if (!m) return;
+    state.chat.push(m);
+    if (state.chat.length > 50) state.chat.shift();
+    const mine = m.from === state.table?.meId;
+    if (!state.chatOff && !state.muted.has(m.from)) {
+      state.bubbles.set(m.from, { text: m.text, until: Date.now() + BUBBLE_MS, fresh: true });
+      applyBubbles();
+      if (!mine && !chatOpen()) state.chatUnread++;
+      if (!mine) tap();
+    }
+    renderChat();
+  }
+
+  function applyBubbles() {
+    document.querySelectorAll('.chat-bubble').forEach((el) => el.remove());
+    const t = state.table;
+    if (!t || state.chatOff) return;
+    const now = Date.now();
+    for (const [id, b] of state.bubbles) {
+      if (b.until <= now) { state.bubbles.delete(id); continue; }
+      const host = id === t.meId ? $('me') : document.querySelector(`#felt .seat[data-id="${CSS.escape(id)}"]`);
+      if (!host) continue;
+      const el = document.createElement('div');
+      el.className = `chat-bubble ${b.fresh ? 'pop' : ''}`;
+      el.textContent = b.text;
+      host.appendChild(el);
+      b.fresh = false;
+      if (!b.timer) b.timer = setTimeout(() => { state.bubbles.delete(id); applyBubbles(); }, b.until - now);
+    }
+  }
+
+  function renderChat() {
+    const badge = $('chatBadge');
+    badge.textContent = state.chatUnread > 9 ? '9+' : state.chatUnread;
+    badge.classList.toggle('hidden', !state.chatUnread || state.chatOff);
+    $('chatToggle').textContent = state.chatOff ? 'Увімкнути чат' : 'Вимкнути чат';
+    $('chatSheet').querySelector('.chat-sheet').classList.toggle('off', state.chatOff);
+    $('chatInput').disabled = state.chatOff;
+    if (!chatOpen()) return;
+    const me = state.table?.meId;
+    const list = $('chatList');
+    const stick = list.scrollTop + list.clientHeight >= list.scrollHeight - 30;
+    if (state.chatOff) list.innerHTML = '<div class="empty">Чат вимкнено. Повідомлень не видно, а ви нічого не надсилаєте.</div>';
+    else if (!state.chat.length) list.innerHTML = '<div class="empty">Поки тихо. Напишіть першим.</div>';
+    else {
+      list.innerHTML = state.chat.map((m) => {
+        if (m.from !== me && state.muted.has(m.from)) {
+          return `<div class="cm muted">🔇 ${esc(m.name)} заглушено · <button data-unmute="${esc(m.from)}">увімкнути</button></div>`;
+        }
+        return `<div class="cm ${m.from === me ? 'mine' : ''}">${m.from === me ? `<span class="who">${esc(m.name)}:</span>` : `<button class="who" data-mute="${esc(m.from)}" title="Заглушити">${esc(m.name)}:</button>`}${esc(m.text)}</div>`;
+      }).join('');
+    }
+    if (stick) list.scrollTop = list.scrollHeight;
+  }
+
+  function sendChat(text) {
+    text = String(text || '').trim();
+    if (!text || state.chatOff) return;
+    send({ t: 'chat', text });
+  }
+
+  $('chatQuick').innerHTML = QUICK.map((q) => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('');
+  $('chatQuick').addEventListener('click', (e) => { const q = e.target.closest('[data-q]')?.dataset.q; if (q) { tap(); sendChat(q); } });
+  $('chatForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('chatInput').value;
+    if (!v.trim()) return;
+    tap();
+    sendChat(v);
+    $('chatInput').value = '';
+  });
+  $('chatList').addEventListener('click', (e) => {
+    const mute = e.target.closest('[data-mute]')?.dataset.mute;
+    const unmute = e.target.closest('[data-unmute]')?.dataset.unmute;
+    if (mute) {
+      state.muted.add(mute);
+      toast(`${nameOf(mute)} заглушено лише для вас`);
+      state.bubbles.delete(mute);
+    } else if (unmute) state.muted.delete(unmute);
+    else return;
+    saveMuted();
+    applyBubbles();
+    renderChat();
+  });
+  $('chatBtn').addEventListener('click', () => { tap(); openChat(); });
+  $('chatClose').addEventListener('click', closeChat);
+  $('chatSheet').addEventListener('click', (e) => { if (e.target === $('chatSheet')) closeChat(); });
+  $('chatToggle').addEventListener('click', () => {
+    state.chatOff = !state.chatOff;
+    try { localStorage.setItem('piramida_chat_off', state.chatOff ? '1' : '0'); } catch { /* ignore */ }
+    state.bubbles.clear();
+    state.chatUnread = 0;
+    applyBubbles();
+    renderChat();
+  });
 
   // ---------- blind play ----------
   $('lookBtn').addEventListener('click', () => { tap(); state.justLooked = true; send({ t: 'look' }); });
