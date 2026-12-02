@@ -332,3 +332,23 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
 .opt .card.back { box-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
 .opt .card .r { font-size: 11px; left: 3px; top: 2px; } .opt .card .s { font-size: 8px; left: 3px; top: 14px; } .opt .card .pip { display: none; }
 .opt-reset { margin-top: 16px; }
+
+/* ---------- games & «21» ---------- */
+.art-ochko { display: none; }
+.hero-card.g-ochko .art-seka { display: none; }
+.hero-card.g-ochko .art-ochko { display: inline; }
+.ha-21 { fill: var(--gold); font: 800 34px 'Manrope', sans-serif; text-anchor: middle; opacity: .95; }
+.game-grid .tile { aspect-ratio: 1 / .82; }
+.tile.game.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 6px 22px rgba(var(--gold-rgb), .12); }
+#table:not([data-game=ochko]) #actionsOchko, #table:not([data-game=ochko]) #betPanel { display: none !important; }
+#table[data-game=ochko] #actions, #table[data-game=ochko] #raisePanel, #table[data-game=ochko] #blindRow,
+#table[data-game=ochko] #svaraJoin { display: none !important; }
+#actionsOchko .btn { padding: 18px 8px; font-size: 17px; }
+.seat.banker .ava { border-color: var(--gold); background: var(--gold-faint); }
+.seat .tag.banker { color: var(--gold); }
+.rhand .who small { display: block; font-size: 11px; font-weight: 600; color: var(--muted); }
+.rhand .pts .d { display: block; font-size: 15px; }
+.rhand .pts .d.plus { color: var(--gold); } .rhand .pts .d.minus { color: #c98a84; }
+.game-grid .tile { aspect-ratio: 1 / 1; }
+.game-grid .tile-art { width: 88%; left: 6%; right: auto; bottom: -6px; }
+.game-grid .tile-sub { max-width: 100%; }

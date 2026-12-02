@@ -80,3 +80,13 @@ Profile → «Оформлення»: 8 colour themes (accent + tints), 8 table 
 Everything is defined in `public/app.js` (`THEMES`, `FELTS`, `BACKS`, `FACES`) and applied through CSS variables,
 so a new option is one line in the matching list. The choice is kept in `localStorage` and on the server
 (`wallet.json` → `prefs`, ids only) so it follows the user to another device.
+
+
+## Гра «21» (Очко з банкіром)
+
+- Колода 36 карт; 6–10 за номіналом, В/Д/К = 10, туз = 11 (не зменшується).
+- «Золоте очко» (два тузи) платить 2:1, «блекджек» (туз + 10-очкова) — 3:2, решта виграшів — 1:1.
+- Банкір змінюється щороздачі по колу (гравці й боти). Решта ставлять (мін = анте, макс обмежений покриттям банкіра), отримують 2 закриті карти, беруть/зупиняються по черзі; >21 — програш одразу.
+- Банкір грає останнім; нічия — на користь банкіра; перебір банкіра платить усім, хто лишився. Натуральне очко банкіра закінчує роздачу одразу.
+- Чесне тасування: sha256(seed) до роздачі, seed після (як у Сєці).
+- Код: `server/ochko.js` (рушій), `server/ochko-table.js` (стіл), тести `test/ochko.test.js`. Столи: Новачки/Середній/Хайролери (анте 10/50/200) і приватні.

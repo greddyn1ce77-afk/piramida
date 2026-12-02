@@ -57,10 +57,10 @@
         <span id="bonusNote" class="muted xs hidden"></span>
       </div>
 
-      <section class="hero-card">
+      <section class="hero-card" id="hero">
         <div class="hero-text">
-          <h2>Сєка</h2>
-          <p class="hero-meta">3 карти · до 6 гравців</p>
+          <h2 id="heroTitle">Сєка</h2>
+          <p class="hero-meta" id="heroMeta">3 карти · до 6 гравців</p>
           <button class="btn gold" id="quickPlay">Грати демо</button>
         </div>
         <svg class="hero-art" viewBox="0 0 260 220" aria-hidden="true">
@@ -68,14 +68,42 @@
             <radialGradient id="glow" cx="60%" cy="45%" r="60%"><stop offset="0" style="stop-color:var(--gold)" stop-opacity=".28"/><stop offset="1" style="stop-color:var(--gold)" stop-opacity="0"/></radialGradient>
           </defs>
           <rect width="260" height="220" fill="url(#glow)"/>
+          <g class="art-seka">
           <g transform="translate(58 70) rotate(-16)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
           <g transform="translate(112 46) rotate(2)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">K</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
           <g transform="translate(168 52) rotate(18)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">7</text><text x="14" y="56" class="ha-s">♣</text><text x="46" y="98" class="ha-big">♣</text><text x="72" y="24" class="ha-star">★</text></g>
+          </g>
+          <g class="art-ochko">
+            <g transform="translate(70 62) rotate(-12)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+            <g transform="translate(128 50) rotate(10)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">K</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
+            <text x="214" y="46" class="ha-21">21</text>
+          </g>
           <g transform="translate(36 176)"><ellipse cx="22" cy="10" rx="22" ry="8" fill="#0d0d0d" stroke="url(#goldG)" stroke-width="2"/><ellipse cx="22" cy="4" rx="22" ry="8" fill="#141414" stroke="url(#goldG)" stroke-width="2"/><ellipse cx="22" cy="4" rx="11" ry="4" fill="none" stroke="currentColor" stroke-opacity=".6" stroke-dasharray="3 3"/></g>
         </svg>
       </section>
 
-      <h2 class="h-section">Столи</h2>
+      <h2 class="h-section">Ігри</h2>
+      <div class="tile-grid game-grid" id="gameTiles">
+        <button class="tile game on" data-game="seka">
+          <span class="tile-title">Сєка</span>
+          <span class="tile-sub">3 карти</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g transform="translate(24 36) rotate(-16)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♠</text></g>
+            <g transform="translate(58 28) rotate(2)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">K</text><text x="27" y="56" class="ta-big">♠</text></g>
+            <g transform="translate(92 34) rotate(16)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">7</text><text x="27" y="56" class="ta-big">♣</text></g>
+          </svg>
+        </button>
+        <button class="tile game" data-game="ochko">
+          <span class="tile-title">21</span>
+          <span class="tile-sub">Очко з банкіром</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g transform="translate(30 34) rotate(-12)"><rect width="52" height="74" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="21" class="ta-r">A</text><text x="28" y="58" class="ta-big">♠</text></g>
+            <g transform="translate(76 28) rotate(9)"><rect width="52" height="74" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="21" class="ta-r">K</text><text x="28" y="58" class="ta-big">♥</text></g>
+          </svg>
+        </button>
+      </div>
+
+      <h2 class="h-section" id="tablesTitle">Столи</h2>
       <div id="tableList" class="table-list"></div>
 
       <h2 class="h-section">Приватний стіл</h2>
@@ -153,6 +181,17 @@
         </ul>
       </details>
       <details class="panel">
+        <summary>Правила «21»</summary>
+        <ul>
+          <li>Колода з 36 карт. Очки: 6–10 за номіналом, валет, дама й король по 10, туз — 11.</li>
+          <li>Один гравець за столом — <b>банкір</b>, і ця роль переходить по колу після кожної роздачі. Решта грає проти нього.</li>
+          <li>Усі, крім банкіра, роблять ставку (від анте до обмеження, яке гарантує, що банкір зможе заплатити). Хто не встиг, пропускає роздачу.</li>
+          <li>Кожен отримує 2 карти, які бачить тільки він. По черзі обирайте <b>Взяти</b> ще карту або <b>Досить</b>. Більше 21 — перебір, ставка програна одразу.</li>
+          <li>Банкір ходить останнім. Потім усі карти відкриваються, і кожного гравця порівнюють з банкіром: більше очок — ви виграли, <b>при рівності виграє банкір</b>. Якщо банкір перебрав, платить усім, хто лишився в грі.</li>
+          <li><b>Золоте очко</b> (два тузи) платить 2:1, <b>блекджек</b> (туз і карта за 10) платить 3:2. Якщо така комбінація в банкіра, роздача одразу закінчується, і його перемогти може лише старша комбінація.</li>
+        </ul>
+      </details>
+      <details class="panel">
         <summary>Чесна гра</summary>
         <p class="small muted">Перед кожною роздачею сервер показує хеш колоди. Після роздачі відкривається ключ: sha256(ключ) має дорівнювати хешу, а з ключа відновлюється порядок карт (HMAC-SHA256 + Fisher–Yates). Так видно, що колоду не підмінили під час гри.</p>
       </details>
@@ -165,7 +204,7 @@
         <div class="felt" id="felt">
           <svg class="felt-mark"><use href="#i-mark"/></svg>
           <div class="center">
-            <div class="pot-label">Банк</div>
+            <div class="pot-label" id="potLabel">Банк</div>
             <div class="pot" id="pot">0</div>
             <div class="status" id="status"></div>
           </div>
@@ -191,6 +230,26 @@
         <button class="btn ghost reveal" id="revealBtn">Вскритися</button>
         <button class="btn dark" id="callBtn">Підтримати</button>
         <button class="btn gold" id="raiseBtn">Підняти</button>
+      </section>
+
+      <section class="actions hidden" id="actionsOchko">
+        <button class="btn ghost" id="standBtn">Досить</button>
+        <button class="btn gold" id="hitBtn">Взяти</button>
+      </section>
+
+      <section class="raise-panel hidden" id="betPanel">
+        <div class="raise-row"><span>Ваша ставка</span><b id="betVal">0</b></div>
+        <div class="small muted" id="betHint"></div>
+        <input type="range" id="betRange" min="0" max="100" step="10">
+        <div class="raise-quick">
+          <button class="btn sm ghost" data-q="min">Мін</button>
+          <button class="btn sm ghost" data-q="half">½</button>
+          <button class="btn sm ghost" data-q="max">Макс</button>
+        </div>
+        <div class="raise-row">
+          <button class="btn ghost" id="betSkip">Пропустити</button>
+          <button class="btn gold" id="betConfirm">Поставити</button>
+        </div>
       </section>
 
       <section class="raise-panel hidden" id="raisePanel">
@@ -239,6 +298,10 @@
       <div class="sheet">
         <h3>Новий приватний стіл</h3>
         <p class="small muted center-t">Ботів не буде, тільки ті, кого ви запросите.</p>
+        <div class="seg" id="privGame">
+          <button class="seg-btn active" data-game="seka">Сєка</button>
+          <button class="seg-btn" data-game="ochko">21</button>
+        </div>
         <div class="seg" id="privAnte">
           <button class="seg-btn active" data-ante="10">Анте 10</button>
           <button class="seg-btn" data-ante="50">Анте 50</button>

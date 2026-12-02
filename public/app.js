@@ -5,9 +5,9 @@
   const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
   const RANK = { J: 'В', Q: 'Д', K: 'К', A: 'Т' };
   const JOKER = '7C';
-  const CLIENT_VERSION = 4;
+  const CLIENT_VERSION = 5;
 
-  const state = { user: null, devMode: false, screen: 'loader', tab: 'lobby', lobby: null, table: null, history: null, clockOffset: 0, prevHandKey: null, raiseOpen: false };
+  const state = { user: null, devMode: false, screen: 'loader', tab: 'lobby', game: (() => { try { return localStorage.getItem('piramida_game') || 'seka'; } catch { return 'seka'; } })(), lobby: null, table: null, history: null, clockOffset: 0, prevHandKey: null, raiseOpen: false };
   const startQ = new URLSearchParams(location.search);
   state.startCode = tg?.initDataUnsafe?.start_param || startQ.get('table') || null; // invite link → private table
   let ws = null;
@@ -290,9 +290,23 @@
     return `<span class="dots">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
   }
 
+  const GAME_NAMES = { seka: 'Сєка', ochko: '21' };
+  const GAME_META = { seka: '3 карти · до 6 гравців', ochko: 'Очко з банкіром · до 6 гравців' };
+  function setGame(g) {
+    state.game = GAME_NAMES[g] ? g : 'seka';
+    try { localStorage.setItem('piramida_game', state.game); } catch { /* ignore */ }
+    if (state.lobby) renderLobby();
+  }
+
   function renderLobby() {
     const l = state.lobby;
-    $('tableList').innerHTML = l.tables.map((t) => `
+    const g = state.game;
+    $('hero').classList.toggle('g-ochko', g === 'ochko');
+    $('heroTitle').textContent = GAME_NAMES[g];
+    $('heroMeta').textContent = GAME_META[g];
+    document.querySelectorAll('#gameTiles .tile').forEach((el) => el.classList.toggle('on', el.dataset.game === g));
+    $('tablesTitle').textContent = `Столи · ${GAME_NAMES[g]}`;
+    $('tableList').innerHTML = l.tables.filter((t) => (t.game || 'seka') === g).map((t) => `
       <div class="tcard">
         <div class="t-ico">${fmt(t.ante)}</div>
         <div class="tinfo">
@@ -304,6 +318,11 @@
     renderBonus($('bonusBtn'), $('bonusNote'));
     $('bonusLine').classList.toggle('hidden', $('bonusBtn').classList.contains('hidden') && $('bonusNote').classList.contains('hidden'));
   }
+
+  $('gameTiles').addEventListener('click', (e) => {
+    const g = e.target.closest('[data-game]')?.dataset.game;
+    if (g) { tap(); setGame(g); }
+  });
 
   function renderBonus(btn, note) {
     const l = state.lobby;
@@ -321,14 +340,13 @@
   $('quickPlay').addEventListener('click', () => {
     const l = state.lobby;
     if (!l) return;
-    const ok = l.tables.filter((t) => l.balance >= t.ante * 2 && t.players < t.maxSeats).sort((a, b) => a.ante - b.ante);
+    const ok = l.tables.filter((t) => (t.game || 'seka') === state.game && l.balance >= t.ante * 2 && t.players < t.maxSeats).sort((a, b) => a.ante - b.ante);
     if (!ok.length) return toast(l.bonus.available ? 'Замало фішок — заберіть бонус' : 'Замало фішок для гри');
     tap();
     send({ t: 'join', tableId: ok[0].id });
   });
 
   // ---------- history ----------
-  const GAME_NAMES = { seka: 'Сєка' };
   function statTiles(st) {
     const rate = st.hands ? Math.round((st.wins / st.hands) * 100) : 0;
     return { hands: fmt(st.hands), wins: fmt(st.wins), rate: `${rate}%`, best: st.best > 0 ? '+' + fmt(st.best) : '—' };
@@ -394,7 +412,12 @@
     $('createSheet').classList.add('hidden');
     $('joinSheet').classList.add('hidden');
   }
-  $('tileCreate').addEventListener('click', () => { tap(); $('createSheet').classList.remove('hidden'); });
+  $('tileCreate').addEventListener('click', () => {
+    tap();
+    privGame = state.game;
+    document.querySelectorAll('#privGame .seg-btn').forEach((x) => x.classList.toggle('active', x.dataset.game === privGame));
+    $('createSheet').classList.remove('hidden');
+  });
   $('tileJoin').addEventListener('click', () => {
     tap();
     $('joinSheet').classList.remove('hidden');
@@ -427,6 +450,9 @@
 
   function renderTable() {
     const t = state.table;
+    $('table').dataset.game = t.game || 'seka';
+    if (t.game === 'ochko') return renderOchko();
+    $('potLabel').textContent = 'Банк';
     const h = t.hand;
     const me = t.meId;
     const handPlayers = new Map((h?.players || []).map((p) => [p.id, p]));
@@ -534,6 +560,180 @@
     else $('result').classList.add('hidden');
   }
 
+
+  // ---------- «21» table ----------
+  const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n));
+  const O_STATUS = { betting: 'ставить…', bet: 'ставка', skipped: 'пропускає', stand: 'досить', bust: 'перебір' };
+
+  function renderOchko() {
+    const t = state.table;
+    const h = t.hand;
+    const me = t.meId;
+    const hp = new Map((h?.players || []).map((p) => [p.id, p]));
+    const result = t.result && t.result.type === 'settled' ? t.result : null;
+    const rowMap = new Map((result?.rows || []).map((x) => [x.id, x]));
+    const deltaOf = (id) => (result ? (id === result.bankerId ? result.banker.delta : rowMap.get(id)?.delta) : undefined);
+
+    const idx = Math.max(0, t.seats.findIndex((s) => s.id === me));
+    const order = [...t.seats.slice(idx), ...t.seats.slice(0, idx)];
+    const opps = order.filter((s) => s.id !== me);
+    const pos = POS[Math.min(5, opps.length)] || [];
+    const handKey = h ? h.seedHash : null;
+    const newDeal = handKey && handKey !== state.prevHandKey;
+    state.prevHandKey = handKey;
+
+    const felt = $('felt');
+    felt.querySelectorAll('.seat').forEach((el) => el.remove());
+    opps.forEach((s, i) => {
+      const p = hp.get(s.id);
+      const [x, y] = pos[i] || [50, 50];
+      const d = deltaOf(s.id);
+      const isTurn = !!h && t.phase === 'playing' && h.turnId === s.id;
+      const el = document.createElement('div');
+      el.className = `seat ${s.isBot ? 'bot' : ''} ${p?.isBanker ? 'banker' : ''} ${isTurn ? 'turn' : ''} ${d > 0 ? 'winner' : ''}`;
+      el.style.left = x + '%';
+      el.style.top = y + '%';
+      let tag = '';
+      if (!p) tag = t.phase === 'playing' ? 'чекає' : '';
+      else if (result) tag = [p.isBanker ? 'Банкір' : '', p.score?.label, d != null && (p.bet > 0 || p.isBanker) ? signed(d) : ''].filter(Boolean).join(' · ');
+      else tag = p.isBanker ? 'Банкір' : O_STATUS[p.status] || '';
+      const cards = p ? p.cards.map((c) => cardHTML(c, `sm ${newDeal ? 'deal' : ''}`)).join('') : '';
+      el.innerHTML = `
+        ${p && p.bet > 0 ? `<div class="bet">${fmt(p.bet)}</div>` : ''}
+        <div class="ava">${esc((s.name || '?').replace('Бот ', '')[0])}<div class="ring"></div></div>
+        <div class="nm">${esc(s.name)}</div>
+        <div class="st">${fmt(p ? p.stack : s.stack)}</div>
+        <div class="cards">${cards}</div>
+        ${tag ? `<div class="tag ${p?.isBanker ? 'banker' : ''}">${esc(tag)}</div>` : ''}`;
+      felt.appendChild(el);
+    });
+
+    // centre
+    $('potLabel').textContent = 'Ставки';
+    $('pot').textContent = fmt(h ? h.pot : 0);
+    const bankerName = h ? (h.bankerId === me ? 'Ви' : nameOf(h.bankerId)) : '';
+    const mp = hp.get(me);
+    let status = '';
+    if (t.phase === 'waiting') status = t.seats.length < 2 ? 'Чекаємо гравців…' : 'Чекаємо…';
+    else if (t.phase === 'countdown') status = 'Роздача…';
+    else if (t.phase === 'playing' && h) {
+      if (h.phase === 'betting') status = h.legal?.canBet ? 'Робіть ставку' : mp?.isBanker ? 'Ви банкір. Приймаємо ставки' : mp ? 'Чекаємо ставки' : 'Йде прийом ставок';
+      else {
+        const turnSeat = t.seats.find((x) => x.id === h.turnId);
+        status = h.turnId === me ? 'Ваш хід' : turnSeat ? `Хід: ${esc(turnSeat.name)}` : '';
+      }
+      status += `<div class="round-info">Банкір: ${esc(bankerName)}</div>`;
+      if (!mp) status += '<div class="round-info">Ви зіграєте наступну роздачу</div>';
+    } else if (t.phase === 'result' && result) {
+      const d = deltaOf(me);
+      status = d == null ? `Банкір: ${esc(bankerName)}` : d > 0 ? `Ви виграли ${fmt(d)}` : d < 0 ? `Ви програли ${fmt(-d)}` : 'У нуль';
+    }
+    $('status').innerHTML = status;
+
+    // me
+    const mySeat = t.seats.find((x) => x.id === me);
+    $('meName').textContent = (state.user?.name || '') + (mp?.isBanker ? ' · банкір' : '');
+    $('meStack').textContent = `Фішки за столом: ${fmt(mp ? mp.stack : mySeat?.stack || 0)}${mp?.bet ? ` · ставка ${fmt(mp.bet)}` : ''}`;
+    $('me').classList.toggle('folded', mp?.status === 'bust');
+    if (mp && mp.count > 0) {
+      $('meCards').innerHTML = mp.cards.map((c) => cardHTML(c, newDeal ? 'deal' : '')).join('');
+      $('meScore').textContent = mp.score ? mp.score.label : '';
+      $('meScore').classList.toggle('hidden', !mp.score);
+    } else {
+      $('meCards').innerHTML = '';
+      $('meScore').classList.add('hidden');
+    }
+    $('tableTitle').textContent = `21 · ${t.private ? 'Приватний стіл' : t.name} · анте ${fmt(t.ante)}`;
+    $('invite').classList.toggle('hidden', !t.private);
+    if (t.private) $('tableCode').textContent = t.code;
+    $('addBotBtn').disabled = t.seats.length >= 6;
+
+    // actions
+    const legal = h?.legal;
+    const betting = !!legal?.canBet;
+    $('betPanel').classList.toggle('hidden', !betting);
+    $('actionsOchko').classList.toggle('hidden', betting);
+    $('actionsOchko').classList.toggle('waiting', !legal?.canHit);
+    if (betting) setupBet(h, legal);
+    if (legal?.canHit && newOchkoTurn(h)) haptic('warning');
+
+    if (t.phase === 'result' && result) renderOchkoResult(result, h);
+    else $('result').classList.add('hidden');
+  }
+
+  let lastOTurn = null;
+  function newOchkoTurn(h) {
+    const key = h.seedHash + ':' + h.turnId + ':' + h.players.reduce((s, p) => s + p.count, 0);
+    const fresh = key !== lastOTurn;
+    lastOTurn = key;
+    return fresh;
+  }
+
+  // betting slider keeps the player's choice across re-renders within the same hand
+  let betKey = null;
+  function setupBet(h, legal) {
+    const r = $('betRange');
+    const key = h.seedHash + ':' + legal.minBet + ':' + legal.maxBet;
+    if (key !== betKey) {
+      betKey = key;
+      r.min = legal.minBet;
+      r.max = legal.maxBet;
+      r.step = legal.step;
+      r.value = legal.minBet;
+      $('betHint').textContent = `Від ${fmt(legal.minBet)} до ${fmt(legal.maxBet)}`;
+    }
+    updateBetVal();
+  }
+  function updateBetVal() {
+    const v = Number($('betRange').value);
+    $('betVal').textContent = fmt(v);
+    $('betConfirm').textContent = `Поставити ${fmt(v)}`;
+  }
+  $('betRange').addEventListener('input', updateBetVal);
+  document.querySelector('#betPanel .raise-quick').addEventListener('click', (e) => {
+    const q = e.target.dataset.q;
+    const legal = state.table?.hand?.legal;
+    if (!q || !legal?.canBet) return;
+    const step = legal.step;
+    const v = q === 'min' ? legal.minBet : q === 'max' ? legal.maxBet
+      : Math.round((legal.minBet + (legal.maxBet - legal.minBet) / 2) / step) * step;
+    $('betRange').value = Math.max(legal.minBet, Math.min(legal.maxBet, v));
+    updateBetVal();
+  });
+  $('betConfirm').addEventListener('click', () => { tap(); send({ t: 'act', type: 'bet', amount: Number($('betRange').value) }); });
+  $('betSkip').addEventListener('click', () => { tap(); send({ t: 'act', type: 'skip' }); });
+  $('hitBtn').addEventListener('click', () => { tap(); send({ t: 'act', type: 'hit' }); });
+  $('standBtn').addEventListener('click', () => { tap(); send({ t: 'act', type: 'stand' }); });
+
+  let lastOResultKey = null;
+  function renderOchkoResult(r, h) {
+    const key = 'o' + r.seed;
+    if (key === lastOResultKey && !$('result').classList.contains('hidden')) return;
+    const first = key !== lastOResultKey;
+    lastOResultKey = key;
+    const me = state.table.meId;
+    const mine = r.rows.find((x) => x.id === me);
+    const d = me === r.bankerId ? r.banker.delta : mine?.delta;
+    let title;
+    if (d == null) title = `Банкір ${esc(nameOf(r.bankerId))}: ${signed(r.banker.delta)}`;
+    else if (me === r.bankerId) title = d > 0 ? `Банк виграв ${fmt(d)}` : d < 0 ? `Банк програв ${fmt(-d)}` : 'Банк у нуль';
+    else title = d > 0 ? `Ви виграли ${fmt(d)}!` : `Ви програли ${fmt(-d)}`;
+    $('resultTitle').innerHTML = title;
+    const row = (id, name, tagline, cards, label, delta) => `
+      <div class="rhand ${delta > 0 ? 'win' : ''}">
+        <div class="who">${esc(name)}${tagline ? `<small>${tagline}</small>` : ''}</div>
+        <div class="cards">${cards.map((c) => cardHTML(c)).join('')}</div>
+        <div class="pts">${esc(label)}<span class="d ${delta > 0 ? 'plus' : delta < 0 ? 'minus' : ''}">${signed(delta)}</span></div>
+      </div>`;
+    $('resultHands').innerHTML = row(r.bankerId, nameOf(r.bankerId), 'банкір', r.banker.cards, r.banker.label, r.banker.delta)
+      + r.rows.map((x) => row(x.id, nameOf(x.id), `ставка ${fmt(x.bet)}`, x.cards, x.label, x.delta)).join('');
+    $('sheetJoin').classList.add('hidden');
+    $('fairHash').textContent = h?.seedHash || '—';
+    $('fairSeed').textContent = r.seed || '—';
+    $('result').classList.remove('hidden');
+    if (first) haptic(d > 0 ? 'success' : d < 0 ? 'error' : 'warning');
+  }
+
   let lastTurnKey = null;
   function newTurn(h) {
     const key = h.seedHash + ':' + h.pot + ':' + h.turnId;
@@ -586,8 +786,9 @@
     if (!t || state.screen !== 'table') return;
     const rem = remainingMs();
     const playing = t.phase === 'playing' && t.hand;
-    const frac = playing ? rem / t.turnMs : 0;
-    const myTurn = playing && t.hand.turnId === t.meId;
+    const total = t.game === 'ochko' && t.hand?.phase === 'betting' ? t.betMs : t.turnMs;
+    const frac = playing ? Math.min(1, rem / total) : 0;
+    const myTurn = playing && (t.game === 'ochko' ? !!t.hand.legal : t.hand.turnId === t.meId);
     $('meTimerBar').style.width = myTurn ? `${(frac * 100).toFixed(1)}%` : '0%';
     $('meTimerBar').style.background = frac < 0.25 ? 'var(--red)' : 'var(--gold)';
     document.querySelectorAll('.seat.turn .ring').forEach((el) => {
@@ -671,10 +872,13 @@
 
   function leaveTable() {
     const h = state.table?.hand;
-    const inHand = h && state.table.phase === 'playing' && h.players.some((p) => p.id === state.table.meId && !p.folded);
+    const ochko = state.table?.game === 'ochko';
+    const inHand = ochko
+      ? h && state.table.phase === 'playing' && h.players.some((p) => p.id === state.table.meId && ['bet', 'playing', 'natural', 'stand', 'banker'].includes(p.status))
+      : h && state.table.phase === 'playing' && h.players.some((p) => p.id === state.table.meId && !p.folded);
     const go = () => send({ t: 'leave' });
     if (!inHand) return go();
-    const text = 'Ви зараз у роздачі. Вийти й спасувати?';
+    const text = ochko ? 'Ви зараз у роздачі, ваша ставка залишиться в грі. Вийти?' : 'Ви зараз у роздачі. Вийти й спасувати?';
     try {
       if (tg?.showConfirm) return tg.showConfirm(text, (ok) => ok && go());
     } catch { /* old Telegram clients don't support popups */ }
@@ -706,13 +910,20 @@
 
   // ---------- private tables ----------
   let privAnte = 10;
+  let privGame = state.game;
   $('privAnte').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ante]');
     if (!b) return;
     privAnte = Number(b.dataset.ante);
     document.querySelectorAll('#privAnte .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
   });
-  $('createPrivBtn').addEventListener('click', () => { tap(); send({ t: 'createPrivate', ante: privAnte }); });
+  $('privGame').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-game]');
+    if (!b) return;
+    privGame = b.dataset.game;
+    document.querySelectorAll('#privGame .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
+  });
+  $('createPrivBtn').addEventListener('click', () => { tap(); send({ t: 'createPrivate', ante: privAnte, game: privGame }); });
   const joinByCode = () => {
     const code = $('codeInput').value.trim();
     if (!code) return toast('Введіть код столу');
@@ -727,7 +938,7 @@
     if (!t?.private) return;
     tap();
     const link = t.inviteLink || `${location.origin}/?table=${t.code}`;
-    const text = `Сідай за мій стіл у «Піраміді» — граємо в сєку! Код: ${t.code}`;
+    const text = `Сідай за мій стіл у «Піраміді» — граємо в ${t.game === 'ochko' ? '21' : 'сєку'}! Код: ${t.code}`;
     if (tg?.openTelegramLink && t.inviteLink) {
       tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`);
       return;

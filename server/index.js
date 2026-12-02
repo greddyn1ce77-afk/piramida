@@ -8,6 +8,7 @@ const { WebSocketServer } = require('ws');
 const { validateInitData } = require('./auth');
 const { Wallet } = require('./wallet');
 const { Table } = require('./table');
+const { OchkoTable } = require('./ochko-table');
 
 const PORT = Number(process.env.PORT) || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
@@ -16,7 +17,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const APP_SHORT_NAME = process.env.APP_SHORT_NAME || ''; // set if the Mini App was created via /newapp
 let botUsername = process.env.BOT_USERNAME || '';
 
-const MIN_CLIENT_VERSION = 4;
+const MIN_CLIENT_VERSION = 5;
 const PRIVATE_ANTES = [10, 50, 200];
 const MAX_PRIVATE_TABLES = 300;
 const PRIVATE_EMPTY_TTL_MS = 10 * 60 * 1000;
@@ -33,10 +34,14 @@ const TABLE_DEFS = [
   { id: 'seka10', game: 'seka', name: 'Новачки', ante: 10 },
   { id: 'seka50', game: 'seka', name: 'Середній', ante: 50 },
   { id: 'seka200', game: 'seka', name: 'Хайролери', ante: 200 },
+  { id: 'ochko10', game: 'ochko', name: 'Новачки', ante: 10 },
+  { id: 'ochko50', game: 'ochko', name: 'Середній', ante: 50 },
+  { id: 'ochko200', game: 'ochko', name: 'Хайролери', ante: 200 },
 ];
+const GAMES = { seka: Table, ochko: OchkoTable };
 
 const tables = new Map(
-  TABLE_DEFS.map((d) => [d.id, new Table({ ...d, wallet, onChange: broadcastTable })]),
+  TABLE_DEFS.map((d) => [d.id, new GAMES[d.game]({ ...d, wallet, onChange: broadcastTable })]),
 );
 
 function send(ws, msg) {
@@ -80,8 +85,9 @@ function inviteLinkFor(code) {
     : `https://t.me/${botUsername}?startapp=${code}`;
 }
 
-function createPrivateTable(user, ante) {
+function createPrivateTable(user, ante, game = 'seka') {
   ante = Number(ante);
+  if (!GAMES[game]) throw new Error('Невідома гра');
   if (!PRIVATE_ANTES.includes(ante)) throw new Error('Невірне анте');
   const own = [...tables.values()].find((t) => t.isPrivate && t.ownerId === user.id && t.seats.length > 0);
   if (own) throw new Error(`У вас уже є приватний стіл ${own.code}`);
@@ -89,8 +95,8 @@ function createPrivateTable(user, ante) {
     throw new Error('Забагато приватних столів, спробуйте пізніше');
   }
   const code = newCode();
-  const t = new Table({
-    id: 'p_' + code, game: 'seka', name: `Приватний стіл ${code}`, ante, wallet, onChange: broadcastTable,
+  const t = new GAMES[game]({
+    id: 'p_' + code, game, name: `Приватний стіл ${code}`, ante, wallet, onChange: broadcastTable,
     autoBots: false, isPrivate: true, code, inviteLink: inviteLinkFor(code),
   });
   t.ownerId = user.id;
@@ -149,7 +155,7 @@ function handle(c, msg) {
       return joinTable(c, t);
     }
     case 'createPrivate':
-      return joinTable(c, createPrivateTable(c.user, msg.ante));
+      return joinTable(c, createPrivateTable(c.user, msg.ante, msg.game));
     case 'look':
       return currentTable(c).look(c.user.id);
     case 'joinSvara':
