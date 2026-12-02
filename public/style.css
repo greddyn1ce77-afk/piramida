@@ -340,7 +340,7 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
 .ha-21 { fill: var(--gold); font: 800 34px 'Manrope', sans-serif; text-anchor: middle; opacity: .95; }
 .game-grid .tile { aspect-ratio: 1 / .82; }
 .tile.game.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 6px 22px rgba(var(--gold-rgb), .12); }
-#table:not([data-game=ochko]) #actionsOchko, #table:not([data-game=ochko]) #betPanel { display: none !important; }
+#table:not([data-game=ochko]) #actionsOchko { display: none !important; }
 #table[data-game=ochko] #actions, #table[data-game=ochko] #raisePanel, #table[data-game=ochko] #blindRow,
 #table[data-game=ochko] #svaraJoin { display: none !important; }
 #actionsOchko .btn { padding: 18px 8px; font-size: 17px; }
@@ -408,3 +408,32 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
   background: var(--t-img) center / 100% 100% no-repeat; }
 .sw-tbl { width: 62px; height: 40px; background: center / contain no-repeat; }
 .tbl-active .felt .seat { margin-top: 14px; }
+
+/* ---------- blackjack ---------- */
+.art-blackjack { display: none; }
+.hero-card.g-blackjack .art-seka, .hero-card.g-blackjack .art-ochko, .hero-card.g-blackjack .art-durak { display: none; }
+.hero-card.g-blackjack .art-blackjack { display: inline; }
+#table:not([data-game=blackjack]) #actionsBj, #table:not([data-game=blackjack]) .bj-dealer { display: none !important; }
+#table[data-game=blackjack] #actions, #table[data-game=blackjack] #raisePanel, #table[data-game=blackjack] #blindRow,
+#table[data-game=blackjack] #svaraJoin, #table[data-game=blackjack] #actionsOchko, #table[data-game=blackjack] .d-deck { display: none !important; }
+#table:not([data-game=ochko]):not([data-game=blackjack]) #betPanel { display: none !important; }
+#table[data-game=blackjack] .felt { height: 420px; }
+#table[data-game=blackjack] .center { top: 47%; width: 36%; }
+#table[data-game=blackjack] .felt-mark { top: 52%; }
+#table[data-game=blackjack] .pot { font-size: 22px; }
+.bj-dealer { position: absolute; left: 50%; top: 5%; transform: translateX(-50%); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.bj-dealer .lbl { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.bj-dealer .cards { display: flex; }
+.bj-dealer .card { --card-w: 44px; margin: 0 -6px; }
+.bj-dealer .pts { font-size: 12px; font-weight: 700; color: var(--gold); border: 1px solid var(--gold-line); border-radius: 999px; padding: 1px 10px; background: rgba(0, 0, 0, .45); min-height: 18px; }
+.seat.bj .cards .card + .card { margin-left: -14px; }
+.seat.bj .cards { min-height: 42px; }
+.actions-bj { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 14px; }
+.actions-bj .btn { padding: 18px 6px; font-size: 16px; }
+.actions-bj.waiting .btn { opacity: .3; pointer-events: none; }
+.actions-bj .btn:disabled { opacity: .3; }
+.game-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.game-grid .tile { aspect-ratio: 1 / .78; padding: 14px; }
+.game-grid .tile-title { font-size: 18px; }
+.game-grid .tile-sub { font-size: 12px; }
+.game-grid .tile-art { width: 62%; left: auto; right: 4px; bottom: -4px; }

@@ -308,6 +308,7 @@ class Table {
       game: this.game,
       name: this.name,
       ante: this.ante,
+      maxSeats: this.maxSeats,
       phase: this.phase,
       deadline: this.deadline,
       serverNow: Date.now(),

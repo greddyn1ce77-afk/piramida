@@ -78,6 +78,11 @@
             <g transform="translate(128 50) rotate(10)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">K</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
             <text x="214" y="46" class="ha-21">21</text>
           </g>
+          <g class="art-blackjack" transform="translate(26 12) scale(.9)">
+            <g transform="translate(70 62) rotate(-12)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+            <g transform="translate(128 50) rotate(10)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">J</text><text x="14" y="56" class="ha-s">♦</text><text x="46" y="98" class="ha-big">♦</text></g>
+            <text x="136" y="36" class="ha-21">3:2</text>
+          </g>
           <g class="art-durak">
             <g transform="translate(66 62) rotate(-14)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">9</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
             <g transform="translate(104 78) rotate(8)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">J</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
@@ -112,6 +117,14 @@
           <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
             <g transform="translate(26 38) rotate(-14)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">9</text><text x="27" y="56" class="ta-big">♥</text></g>
             <g transform="translate(60 44) rotate(8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">J</text><text x="27" y="56" class="ta-big">♥</text></g>
+          </svg>
+        </button>
+        <button class="tile game" data-game="blackjack">
+          <span class="tile-title">Блекджек</span>
+          <span class="tile-sub">Проти дилера</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g transform="translate(26 38) rotate(-14)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♠</text></g>
+            <g transform="translate(60 44) rotate(8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">J</text><text x="27" y="56" class="ta-big">♦</text></g>
           </svg>
         </button>
       </div>
@@ -218,6 +231,16 @@
         </ul>
       </details>
       <details class="panel">
+        <summary>Правила «Блекджека»</summary>
+        <ul>
+          <li>Ви граєте проти дилера (казино), інші гравці за столом грають кожен сам за себе. Колода 52 карти, туз — 1 або 11, валет, дама й король по 10.</li>
+          <li>Зробіть ставку (від анте до 20 анте). Ви отримуєте 2 карти відкрито, дилер — одну відкриту й одну закриту.</li>
+          <li><b>Взяти</b> — ще карта, <b>Досить</b> — зупинитися, <b>Подвоїти</b> — подвоїти ставку, взяти рівно одну карту й зупинитися (лише на перших двох картах). Більше 21 — перебір, ставка програна.</li>
+          <li><b>Блекджек</b> (туз і карта за 10 з перших двох) платить 3:2. Звичайний виграш платить 1:1, нічия повертає ставку.</li>
+          <li>Дилер бере карти до 16 і зупиняється на 17 і вище. Якщо в дилера блекджек, раунд закінчується одразу. Якщо дилер перебрав, виграють усі, хто лишився в грі.</li>
+        </ul>
+      </details>
+      <details class="panel">
         <summary>Чесна гра</summary>
         <p class="small muted">Перед кожною роздачею сервер показує хеш колоди. Після роздачі відкривається ключ: sha256(ключ) має дорівнювати хешу, а з ключа відновлюється порядок карт (HMAC-SHA256 + Fisher–Yates). Так видно, що колоду не підмінили під час гри.</p>
       </details>
@@ -234,6 +257,7 @@
             <div class="pot" id="pot">0</div>
             <div class="status" id="status"></div>
           </div>
+          <div class="bj-dealer" id="bjDealer"></div>
           <div class="d-table" id="dTable"></div>
           <div class="d-deck" id="dDeck"></div>
         </div>
@@ -265,6 +289,12 @@
         <button class="btn dark" id="dTransfer">Перевести</button>
         <button class="btn dark" id="dDone">Бито</button>
         <button class="btn gold" id="dAttack">Ходити</button>
+      </section>
+
+      <section class="actions-bj hidden" id="actionsBj">
+        <button class="btn ghost" id="bjStand">Досить</button>
+        <button class="btn dark" id="bjDouble">Подвоїти</button>
+        <button class="btn gold" id="bjHit">Взяти</button>
       </section>
 
       <section class="actions hidden" id="actionsOchko">
@@ -337,6 +367,7 @@
           <button class="seg-btn active" data-game="seka">Сєка</button>
           <button class="seg-btn" data-game="ochko">21</button>
           <button class="seg-btn" data-game="durak">Дурак</button>
+          <button class="seg-btn" data-game="blackjack">Блекджек</button>
         </div>
         <div class="seg hidden" id="privMode">
           <button class="seg-btn active" data-mode="podkidnoy">Підкидний</button>

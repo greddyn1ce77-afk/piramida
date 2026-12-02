@@ -10,6 +10,7 @@ const { Wallet } = require('./wallet');
 const { Table } = require('./table');
 const { OchkoTable } = require('./ochko-table');
 const { DurakTable } = require('./durak-table');
+const { BlackjackTable } = require('./blackjack-table');
 
 const PORT = Number(process.env.PORT) || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
@@ -18,7 +19,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const APP_SHORT_NAME = process.env.APP_SHORT_NAME || ''; // set if the Mini App was created via /newapp
 let botUsername = process.env.BOT_USERNAME || '';
 
-const MIN_CLIENT_VERSION = 6;
+const MIN_CLIENT_VERSION = 7;
 const PRIVATE_ANTES = [10, 50, 200];
 const MAX_PRIVATE_TABLES = 300;
 const PRIVATE_EMPTY_TTL_MS = 10 * 60 * 1000;
@@ -38,6 +39,9 @@ const TABLE_DEFS = [
   { id: 'ochko10', game: 'ochko', name: 'Новачки', ante: 10 },
   { id: 'ochko50', game: 'ochko', name: 'Середній', ante: 50 },
   { id: 'ochko200', game: 'ochko', name: 'Хайролери', ante: 200 },
+  { id: 'bj10', game: 'blackjack', name: 'Новачки', ante: 10 },
+  { id: 'bj50', game: 'blackjack', name: 'Середній', ante: 50 },
+  { id: 'bj200', game: 'blackjack', name: 'Хайролери', ante: 200 },
   { id: 'durak10', game: 'durak', mode: 'podkidnoy', name: 'Новачки · підкидний', ante: 10 },
   { id: 'durak50', game: 'durak', mode: 'podkidnoy', name: 'Середній · підкидний', ante: 50 },
   { id: 'durak200', game: 'durak', mode: 'podkidnoy', name: 'Хайролери · підкидний', ante: 200 },
@@ -45,7 +49,7 @@ const TABLE_DEFS = [
   { id: 'durakp50', game: 'durak', mode: 'perevodnoy', name: 'Середній · перевідний', ante: 50 },
   { id: 'durakp200', game: 'durak', mode: 'perevodnoy', name: 'Хайролери · перевідний', ante: 200 },
 ];
-const GAMES = { seka: Table, ochko: OchkoTable, durak: DurakTable };
+const GAMES = { seka: Table, ochko: OchkoTable, durak: DurakTable, blackjack: BlackjackTable };
 
 const tables = new Map(
   TABLE_DEFS.map((d) => [d.id, new GAMES[d.game]({ ...d, wallet, onChange: broadcastTable,

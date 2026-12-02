@@ -415,5 +415,5 @@ function pick(s) {
 
 module.exports = {
   RANKS, SUITS, VALUE, JOKER, DEFAULT_RULES,
-  makeDeck, shuffledDeck, newSeed, seedHash, scoreHand, Hand,
+  makeDeck, shuffledDeck, newSeed, seedHash, scoreHand, Hand, seededRandInt,
 };
