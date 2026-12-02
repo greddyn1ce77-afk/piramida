@@ -76,7 +76,26 @@
     { id: 'gold', name: 'Золоті', v: { f1: 'var(--gold-hi)', f2: 'var(--gold-lo)', fg: '#1a1307', fred: '#8f1d15', fline: 'rgba(0,0,0,.22)' } },
     { id: 'midnight', name: 'Нічні', v: { f1: '#18284d', f2: '#0b1428', fg: '#d3e3ff', fred: '#ff8f8f', fline: 'rgba(160,200,255,.25)' } },
   ];
-  const DEFAULT_PREFS = { theme: 'gold', felt: 'classic', back: 'pyramid', face: 'dark' };
+  // ----- table designs: rail (frame) + surface drawn with CSS gradients and SVG noise, no images to download -----
+  const svgTex = (w, filter, body) => enc(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${w}"><filter id="f" x="0" y="0" width="100%" height="100%">${filter}</filter><rect width="${w}" height="${w}" filter="url(#f)"/></svg>${body || ''}`);
+  const TEX = {
+    felt: [svgTex(180, '<feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 -.2"/>'), '180px'],
+    leather: [svgTex(160, '<feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="3" seed="5" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 -.25"/>'), '160px'],
+    wood: [svgTex(260, '<feTurbulence type="fractalNoise" baseFrequency=".006 .2" numOctaves="3" seed="4" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .08 0 0 0 0 .04 0 0 0 0 .01 0 0 0 1.5 -.45"/>'), '260px'],
+    ebony: [svgTex(260, '<feTurbulence type="fractalNoise" baseFrequency=".004 .35" numOctaves="3" seed="8" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5 0 0 0 0 .38 0 0 0 0 .2 0 0 0 1.1 -.5"/>'), '260px'],
+    marble: [svgTex(320, '<feTurbulence type="turbulence" baseFrequency=".007 .015" numOctaves="4" seed="9" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1 0 0 0 0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0 0 0 0 0 0 .5 0 0 0 0 0 0 0 0"/></feComponentTransfer>'), '320px'],
+  };
+  const GOLD_RAIL = 'linear-gradient(135deg, #f7e5ae 0%, #c9a24e 22%, #7d5c22 48%, #d9b765 72%, #f7e5ae 100%)';
+  const TABLES = [
+    { id: 'classic', name: 'Класика' },
+    { id: 'green-wood', name: 'Сукно й дерево', rad: '44% / 42%', inset: 17, rim: '#2b170b', rimW: 6, rail: ['#8a5426', '#3a1e0b'], rt: 'wood', s: ['#217350', '#10402b', '#061a10'], st: 'felt' },
+    { id: 'noir-gold', name: 'Нуар і золото', clip: 'polygon(13% 0, 87% 0, 100% 50%, 87% 100%, 13% 100%, 0 50%)', inset: 15, rim: '#0a0a0a', rimW: 0, railGrad: GOLD_RAIL, s: ['#2a2b30', '#161618', '#050505'], st: 'felt' },
+    { id: 'burgundy', name: 'Бордова шкіра', rad: '44% / 42%', inset: 17, rim: '#2a070d', rimW: 4, stitch: '1.5px dashed rgba(237, 207, 146, .6)', rail: ['#7b1f2c', '#35090f'], rt: 'leather', s: ['#8f2c3d', '#4d1322', '#1c060c'], st: 'felt' },
+    { id: 'navy-wood', name: 'Синє й дуб', rad: '44% / 42%', inset: 17, rim: '#3a2411', rimW: 6, rail: ['#b07a40', '#5b3716'], rt: 'wood', s: ['#2150a0', '#122c5c', '#050c1c'], st: 'felt' },
+    { id: 'marble', name: 'Чорний мармур', rad: '22% / 20%', inset: 11, rim: '#c9a24e', rimW: 2, railGrad: GOLD_RAIL, s: ['#25272c', '#101113', '#020202'], st: 'marble' },
+    { id: 'ebony', name: 'Ебен і бірюза', clip: 'polygon(9% 0, 91% 0, 100% 14%, 100% 86%, 91% 100%, 9% 100%, 0 86%, 0 14%)', inset: 16, rim: '#a9843f', rimW: 2, rail: ['#2d2219', '#0c0805'], rt: 'ebony', s: ['#14605f', '#0a3837', '#031515'], st: 'felt' },
+  ];
+  const DEFAULT_PREFS = { theme: 'gold', felt: 'classic', table: 'classic', back: 'pyramid', face: 'dark' };
   const PREF_STORE = 'piramida_prefs';
   const pick = (list, id) => list.find((x) => x.id === id) || list[0];
   const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -102,8 +121,28 @@
     const fc = fe.c || [mixBlack(rgb, .13), mixBlack(rgb, .06), '#050505'];
     fc.forEach((c, i) => root.setProperty(`--felt-${i + 1}`, c));
     for (const [k, v] of Object.entries(pick(FACES, prefs.face).v)) root.setProperty(`--${k}`, v);
+    const tb = pick(TABLES, prefs.table);
+    document.documentElement.classList.toggle('tbl-active', tb.id !== 'classic');
+    if (tb.id !== 'classic') tableVars((k, v) => root.setProperty(k, v), tb);
     setBack(root, pick(BACKS, prefs.back), th, rgb);
   }
+  // CSS variables of one table design (used for the real table and for the small swatches)
+  function tableVars(set, tb, mini = false) {
+    const rt = tb.rt && TEX[tb.rt], st = TEX[tb.st];
+    set('--t-rail-grad', tb.railGrad || `linear-gradient(145deg, ${tb.rail[0]}, ${tb.rail[1]} 55%, ${tb.rail[0]})`);
+    set('--t-rail-img', rt && !mini ? rt[0] : 'none');
+    set('--t-rail-size', rt ? rt[1] : 'auto');
+    set('--t-surf1', tb.s[0]); set('--t-surf2', tb.s[1]); set('--t-surf3', tb.s[2]);
+    set('--t-surf-img', st && !mini ? st[0] : 'none');
+    set('--t-surf-size', st ? st[1] : 'auto');
+    set('--t-rad', tb.rad || '0');
+    set('--t-clip', tb.clip || 'none');
+    set('--t-inset', `${tb.inset}px`);
+    set('--t-rim', tb.rim);
+    set('--t-rim-w', mini ? '1px' : `${tb.rimW}px`);
+    set('--t-stitch', tb.stitch && !mini ? tb.stitch : 'none');
+  }
+
   function setBack(style, b, th, rgb) {
     const m = b.make(th.gold, rgb.join(','));
     style.setProperty('--bk-img', m.img);
@@ -137,6 +176,15 @@
     row('optTheme', THEMES, 'theme', (sw, t) => {
       sw.innerHTML = '<div class="sw-theme"></div>';
       sw.firstChild.style.background = `linear-gradient(135deg, ${t.hi}, ${t.lo})`;
+    });
+    row('optTable', TABLES, 'table', (sw, t) => {
+      if (t.id === 'classic') {
+        sw.innerHTML = '<div class="sw-felt"></div>';
+        sw.firstChild.style.background = `radial-gradient(ellipse at 50% 45%, ${mixBlack(rgb, .13)}, ${mixBlack(rgb, .06)} 60%, #050505)`;
+        return;
+      }
+      sw.innerHTML = '<div class="sw-tbl"></div>';
+      tableVars((k, v) => sw.firstChild.style.setProperty(k, v), t, true);
     });
     row('optFelt', FELTS, 'felt', (sw, f) => {
       const c = f.c || [mixBlack(rgb, .13), mixBlack(rgb, .06), '#050505'];

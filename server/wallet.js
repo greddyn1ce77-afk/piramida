@@ -9,7 +9,7 @@ const BONUS_AMOUNT = 500;
 const BONUS_BELOW = 100;            // bonus only when nearly broke
 const BONUS_COOLDOWN_MS = 4 * 60 * 60 * 1000;
 const HISTORY_MAX = 50;
-const PREF_KEYS = ['theme', 'felt', 'back', 'face'];
+const PREF_KEYS = ['theme', 'felt', 'table', 'back', 'face'];
 
 class Wallet {
   constructor(file) {
