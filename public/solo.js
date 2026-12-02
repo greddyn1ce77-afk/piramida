@@ -10,6 +10,7 @@
   const BET_INPUT = { plinko: 'plBet', crash: 'crBet', trade: 'trBet' };
   const RATE = 0.00012;   // crash growth per ms (same as server/crash.js)
   const STEP = 0.002;     // price step per tick (same as server/trade.js)
+  const TICK_MS = 200;    // server tick period of «Вгору/Вниз»
 
   const S = { game: null, bounds: { min: 10, max: 5000 }, balance: 0, pending: 0, commits: {}, recent: { plinko: [], crash: [], trade: [] }, tables: null, fair: {} };
 
@@ -84,7 +85,7 @@
   }
 
   function stopAll() {
-    cancelAnimationFrame(P.raf); cancelAnimationFrame(C.raf);
+    cancelAnimationFrame(P.raf); cancelAnimationFrame(C.raf); cancelAnimationFrame(T.raf); T.raf = 0;
     clearInterval(T.demoTimer); T.demoTimer = 0;
     clearTimeout(C.repTimer);
     P.balls.length = 0; P.flashes.length = 0; P.floats.length = 0; S.pending = 0;
@@ -134,6 +135,7 @@
       const t = m.trade;
       T.pos = { bet: t.bet, dir: t.dir, lev: t.lev, tp: t.tp, p0: t.p0, liq: t.liq, k: t.k, value: t.value, capital: t.capital };
       T.series = t.hist.concat(t.ks.map((k) => round2(t.p0 * (1 + STEP * k))));
+      T.tLast = performance.now() - TICK_MS; T.lo = null;
     }
     if (!m.trade && T.pos) T.pos = null;
     refreshAll();
@@ -534,7 +536,7 @@
   // =====================================================================
   // ВГОРУ/ВНИЗ
   // =====================================================================
-  const T = { pos: null, series: [], demoTimer: 0, lev: Number(store.get('tr_lev', 50)) || 50, busy: false, bannerT: 0 };
+  const T = { pos: null, series: [], tLast: 0, lo: null, hi: null, raf: 0, demoTimer: 0, lev: Number(store.get('tr_lev', 50)) || 50, busy: false, bannerT: 0 };
   if (![2, 5, 10, 25, 50, 100].includes(T.lev)) T.lev = 50;
   document.querySelectorAll('#trLev .seg-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.lev) === T.lev));
 
@@ -544,7 +546,7 @@
     tap();
     T.lev = Number(b.dataset.lev); store.set('tr_lev', T.lev);
     document.querySelectorAll('#trLev .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
-    trNote(); trDraw();
+    trNote();
   });
   const levWord = (l) => (l <= 5 ? 'Спокійно' : l <= 25 ? 'Помірно' : 'Дико');
   function trNote() {
@@ -573,6 +575,7 @@
     if (!T.series.length) {
       let p = 1000;
       T.series = Array.from({ length: 120 }, () => (p = round2(p * (1 + (Math.random() < 0.5 ? -1 : 1) * STEP))));
+      T.tLast = performance.now() - TICK_MS;
     }
     clearInterval(T.demoTimer);
     T.demoTimer = setInterval(() => {
@@ -580,15 +583,16 @@
       const last = T.series[T.series.length - 1];
       T.series.push(round2(last * (1 + (Math.random() < 0.5 ? -1 : 1) * STEP)));
       if (T.series.length > 400) T.series.shift();
-      trDraw();
-    }, 200);
-    trDraw();
+      T.tLast = performance.now();
+    }, TICK_MS);
+    trLoop();
   }
 
   function onTradeStart(m) {
     T.busy = false;
     T.pos = { bet: m.bet, dir: m.dir, lev: m.lev, tp: m.tp, p0: m.p0, liq: m.liq, k: m.k, value: m.value, capital: m.capital };
     T.series = m.hist.slice();
+    T.tLast = performance.now() - TICK_MS; T.lo = null;
     S.balance = m.balance; S.commits.trade = m.nextHash;
     showBalance();
     $('trBanner').classList.add('hidden');
@@ -598,7 +602,8 @@
     if (!T.pos) return;
     T.pos.k = m.k; T.pos.value = m.value;
     T.series.push(m.price);
-    if (S.game === 'trade') { trDraw(); trUpdateBtn(); }
+    T.tLast = performance.now();
+    if (S.game === 'trade') trUpdateBtn();
   }
   const END_TEXT = { liquidated: 'Ліквідація', tp: 'Авто-вихід', time: 'Час вийшов', manual: 'Закрито' };
   function onTradeEnd(m) {
@@ -639,16 +644,26 @@
     $('trUp').disabled = !ok; $('trDown').disabled = !ok;
   }
 
-  function trDraw() {
+  // The server sends a price tick every TICK_MS; between ticks the head of the line glides to the
+  // new price and the chart scrolls left continuously, so it moves at the screen's frame rate.
+  function trDraw(now = performance.now()) {
     const f = fit($('trCanvas'), 250);
     if (!f) return;
     const { c, w, h } = f;
     const gold = goldRgb();
+    const n = T.series.length;
+    if (n < 2) return;
     const N = T.pos ? 150 : 120;
-    const win = T.series.slice(-N);
-    if (win.length < 2) return;
-    const last = win[win.length - 1];
-    let lo = Math.min(...win), hi = Math.max(...win);
+    const p = Math.min(1, (now - T.tLast) / TICK_MS);
+    const u = n - 2 + p;                                   // fractional index of the head
+    const prev = T.series[n - 2], last = T.series[n - 1];
+    const headVal = prev + (last - prev) * p;
+    const first = Math.max(0, Math.floor(u - (N - 1)));
+    const pts = [];
+    for (let i = first; i <= n - 2; i++) pts.push([i, T.series[i]]);
+    pts.push([u, headVal]);
+    let lo = Infinity, hi = -Infinity;
+    for (const [, v] of pts) { if (v < lo) lo = v; if (v > hi) hi = v; }
     const pos = T.pos;
     if (pos) {
       lo = Math.min(lo, pos.p0); hi = Math.max(hi, pos.p0);
@@ -657,18 +672,21 @@
     }
     const padV = (hi - lo || 1) * 0.12;
     lo -= padV; hi += padV;
-    const px = (i) => 8 + (i / (N - 1)) * (w - 70);
-    const py = (v) => 14 + (1 - (v - lo) / (hi - lo)) * (h - 28);
+    // ease the vertical range so rescaling doesn't jump
+    if (T.lo == null) { T.lo = lo; T.hi = hi; } else { T.lo += (lo - T.lo) * 0.12; T.hi += (hi - T.hi) * 0.12; }
+    const vLo = T.lo, vHi = T.hi;
+    const px = (i) => 8 + ((i - (u - (N - 1))) / (N - 1)) * (w - 70);
+    const py = (v) => 14 + (1 - (v - vLo) / (vHi - vLo)) * (h - 28);
     // grid
     c.strokeStyle = 'rgba(255,255,255,.05)'; c.lineWidth = 1;
     for (let i = 1; i < 5; i++) { const yy = 14 + (i * (h - 28)) / 5; c.beginPath(); c.moveTo(0, yy); c.lineTo(w, yy); c.stroke(); }
-    const up = pos ? (last - pos.p0) * pos.dir >= 0 : last >= win[0];
+    const up = pos ? (headVal - pos.p0) * pos.dir >= 0 : last >= T.series[Math.max(0, n - N)];
     const col = pos ? (up ? '127, 209, 139' : '226, 87, 76') : gold;
-    const off = N - win.length;
     c.beginPath();
-    win.forEach((v, i) => (i ? c.lineTo(px(i + off), py(v)) : c.moveTo(px(i + off), py(v))));
+    pts.forEach(([i, v], k) => (k ? c.lineTo(px(i), py(v)) : c.moveTo(px(i), py(v))));
     c.strokeStyle = `rgb(${col})`; c.lineWidth = 2.5; c.lineJoin = 'round'; c.stroke();
-    c.lineTo(px(win.length - 1 + off), h); c.lineTo(px(off), h); c.closePath();
+    const hx = px(u), hy = py(headVal);
+    c.lineTo(hx, h); c.lineTo(px(pts[0][0]), h); c.closePath();
     const g = c.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, `rgba(${col}, .2)`); g.addColorStop(1, `rgba(${col}, 0)`);
     c.fillStyle = g; c.fill();
@@ -679,7 +697,7 @@
       c.strokeStyle = 'rgba(243,238,229,.55)';
       c.beginPath(); c.moveTo(0, py(pos.p0)); c.lineTo(w - 62, py(pos.p0)); c.stroke();
       label(`Вхід ${pos.p0.toFixed(2)}`, py(pos.p0), 'rgba(243,238,229,.8)');
-      if (pos.liq >= lo && pos.liq <= hi) {
+      if (pos.liq >= vLo && pos.liq <= vHi) {
         c.strokeStyle = 'rgba(226,87,76,.85)';
         c.beginPath(); c.moveTo(0, py(pos.liq)); c.lineTo(w - 62, py(pos.liq)); c.stroke();
         label(`Ліквід. ${pos.liq.toFixed(2)}`, py(pos.liq), '#e2574c');
@@ -687,11 +705,20 @@
     }
     c.setLineDash([]);
     // head dot
-    const hx = px(win.length - 1 + off), hy = py(last);
     c.fillStyle = `rgb(${col})`;
     c.beginPath(); c.arc(hx, hy, 4.5, 0, Math.PI * 2); c.fill();
     c.strokeStyle = `rgba(${col}, .35)`; c.lineWidth = 6; c.beginPath(); c.arc(hx, hy, 6, 0, Math.PI * 2); c.stroke();
     $('trPrice').textContent = last.toFixed(2);
+  }
+
+  function trLoop() {
+    cancelAnimationFrame(T.raf);
+    const frame = () => {
+      if (S.game !== 'trade' || state.screen !== 'solo') { T.raf = 0; return; }
+      trDraw();
+      T.raf = requestAnimationFrame(frame);
+    };
+    frame();
   }
 
   // ---------- refresh ----------
@@ -714,7 +741,7 @@
     renderFair();
     if (S.game === 'plinko') { renderPlHist(); plDraw(); }
     else if (S.game === 'crash') { renderCrHist(); crLoop(); }
-    else { trNote(); trDraw(); }
+    else { trNote(); trLoop(); }
     refreshButtons();
   }
 
