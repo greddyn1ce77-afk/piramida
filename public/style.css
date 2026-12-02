@@ -406,6 +406,9 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
 .tbl-active .felt, .tbl-active .look-prev { background: none; border: 0; box-shadow: none; isolation: isolate; overflow: visible; }
 .tbl-active .felt::before, .tbl-active .look-prev::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: var(--t-img) center / 100% 100% no-repeat; }
+/* the felt is almost square on a phone: use the taller pictures (middle stretched, rails keep their thickness) */
+.tbl-active .felt::before { background-image: var(--t-felt); }
+.tbl-active #table[data-game=poker] .felt::before, .tbl-active #table[data-game=blackjack] .felt::before { background-image: var(--t-felt-p); }
 .sw-tbl { width: 62px; height: 40px; background: center / contain no-repeat; }
 .tbl-active .felt .seat { margin-top: 14px; }
 

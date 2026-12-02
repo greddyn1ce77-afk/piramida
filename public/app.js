@@ -121,6 +121,8 @@
   // CSS variable of one table design: the picture
   function tableVars(set, tb) {
     set('--t-img', `url("/tables/${tb.id}.webp")`);
+    set('--t-felt', `url("/tables/${tb.id}-t.webp")`);
+    set('--t-felt-p', `url("/tables/${tb.id}-p.webp")`);
   }
 
   function setBack(style, b, th, rgb) {
