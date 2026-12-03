@@ -1174,7 +1174,7 @@
   }
 
   // ---------- «Дурак» table ----------
-  const D_ROLE = { attack: 'Атакуйте', throwin: 'Підкидайте або «Бито»', defend: 'Відбивайтесь' };
+  const D_ROLE = { attack: 'Перетягніть карту на стіл', throwin: 'Підкидайте або «Бито»', defend: 'Перетягніть карту на атакуючу' };
   state.dsel = [];
 
   function renderDurak() {
@@ -1299,7 +1299,7 @@
   $('meCards').addEventListener('click', (e) => {
     const t = state.table;
     const el = e.target.closest('.card[data-c]');
-    if (!el || t?.game !== 'durak' || !t.hand?.legal) return;
+    if (!el || t?.game !== 'durak' || !t.hand?.legal || Date.now() - dragEnd < 400) return;
     const c = el.dataset.c;
     const role = t.hand.legal.role;
     tap();
@@ -1307,6 +1307,81 @@
     else state.dsel = state.dsel.includes(c) ? state.dsel.filter((x) => x !== c) : [...state.dsel, c];
     dUpdateSel();
   });
+
+  // Drag a card from the hand onto the table: attack / throw in, or beat the attacking card
+  // (the nearest unbeaten one). In «перевідний» dropping away from the cards transfers.
+  let drag = null;
+  let dragEnd = 0;
+  const feltBox = () => $('felt').getBoundingClientRect();
+  const inBox = (r, x, y, pad = 0) => x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+
+  function dragMove(x, y) {
+    drag.ghost.style.left = x + 'px';
+    drag.ghost.style.top = y + 'px';
+    $('felt').classList.toggle('drop-over', inBox(feltBox(), x, y, 10));
+  }
+
+  function dropCard(c, x, y) {
+    const t = state.table;
+    const lg = t?.hand?.legal;
+    if (!lg) return;
+    if (lg.role === 'defend') {
+      const pairs = [...document.querySelectorAll('#dTable .d-pair.und')];
+      if (!pairs.length) return toast('Немає чого бити');
+      let best = null;
+      for (const el of pairs) {
+        const r = el.getBoundingClientRect();
+        const d = Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y);
+        if (!best || d < best.d) best = { el, d };
+      }
+      if (t.mode === 'perevodnoy' && lg.canTransfer && best.d > 60) {
+        send({ t: 'act', type: 'transfer', card: c });
+      } else {
+        send({ t: 'act', type: 'defend', card: c, target: best.el.dataset.a });
+      }
+    } else {
+      send({ t: 'act', type: 'attack', cards: state.dsel.includes(c) ? [...state.dsel] : [c] });
+    }
+    state.dsel = [];
+    dUpdateSel();
+  }
+
+  $('meCards').addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.card[data-c]');
+    const t = state.table;
+    if (!el || t?.game !== 'durak' || !t.hand?.legal || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    drag = { c: el.dataset.c, el, id: e.pointerId, x0: e.clientX, y0: e.clientY, ghost: null };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.ghost) {
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 10) return;
+      const g = drag.el.cloneNode(true);
+      g.classList.remove('sel');
+      g.classList.add('drag-ghost');
+      g.style.setProperty('--card-w', drag.el.offsetWidth + 'px');
+      document.body.appendChild(g);
+      drag.ghost = g;
+      drag.el.classList.add('dragging');
+      $('felt').classList.add('drop-ready');
+      tap();
+    }
+    e.preventDefault();
+    dragMove(e.clientX, e.clientY);
+  }, { passive: false });
+  const dragStop = (e, drop) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (!d.ghost) return; // it was a plain tap: the click handler takes over
+    d.ghost.remove();
+    d.el.classList.remove('dragging');
+    $('felt').classList.remove('drop-ready', 'drop-over');
+    dragEnd = Date.now();
+    if (drop && inBox(feltBox(), e.clientX, e.clientY, 10)) dropCard(d.c, e.clientX, e.clientY);
+  };
+  window.addEventListener('pointerup', (e) => dragStop(e, true));
+  window.addEventListener('pointercancel', (e) => dragStop(e, false));
 
   $('dTable').addEventListener('click', (e) => {
     const t = state.table;
