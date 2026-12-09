@@ -5,7 +5,7 @@
   const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
   const RANK = { J: 'В', Q: 'Д', K: 'К', A: 'Т' };
   const JOKER = '7C';
-  const CLIENT_VERSION = 9;
+  const CLIENT_VERSION = 10;
 
   const state = { user: null, devMode: false, screen: 'loader', tab: 'lobby', game: (() => { try { return localStorage.getItem('piramida_game') || 'seka'; } catch { return 'seka'; } })(), lobby: null, table: null, history: null, clockOffset: 0, prevHandKey: null, raiseOpen: false };
   const startQ = new URLSearchParams(location.search);
@@ -336,7 +336,7 @@
     return `<span class="dots">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
   }
 
-  const SOLO_NAMES = { plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз' };
+  const SOLO_NAMES = { plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз', mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower' };
   const GAME_NAMES = { seka: 'Сєка', ochko: '21', durak: 'Дурак', blackjack: 'Блекджек', poker: 'Покер' };
   const GAME_META = { poker: 'Техаський холдем · до 6 гравців', blackjack: 'Проти дилера · до 5 гравців', seka: '3 карти · до 6 гравців', ochko: 'Очко з банкіром · до 6 гравців', durak: 'Підкидний і перевідний · до 6 гравців' };
   function setGame(g) {

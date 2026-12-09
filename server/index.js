@@ -12,7 +12,7 @@ const { OchkoTable } = require('./ochko-table');
 const { DurakTable } = require('./durak-table');
 const { BlackjackTable } = require('./blackjack-table');
 const { PokerTable } = require('./poker-table');
-const { SoloHub } = require('./solo');
+const { SoloHub, GAMES: SOLO_GAMES, PIT_GAMES } = require('./solo');
 
 const PORT = Number(process.env.PORT) || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
@@ -21,7 +21,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const APP_SHORT_NAME = process.env.APP_SHORT_NAME || ''; // set if the Mini App was created via /newapp
 let botUsername = process.env.BOT_USERNAME || '';
 
-const MIN_CLIENT_VERSION = 9;
+const MIN_CLIENT_VERSION = 10;
 const PRIVATE_ANTES = [10, 50, 200];
 const MAX_PRIVATE_TABLES = 300;
 const PRIVATE_EMPTY_TTL_MS = 10 * 60 * 1000;
@@ -61,7 +61,7 @@ const tables = new Map(
     ...(process.env.BOT_FAST ? { botDelayMs: [150, 300] } : {}) })]), // BOT_FAST: quick bots for UI tests
 );
 
-// solo games against the house (Plinko, Ракета, Вгору/Вниз); rounds live on server timers
+// solo games against the house (Plinko, Ракета, Вгору/Вниз and the table-style games); rounds live on server timers
 const solo = new SoloHub({
   wallet,
   emit: (userId, msg) => {
@@ -176,10 +176,10 @@ function leaveTable(c) {
 function handleSolo(c, msg) {
   const id = c.user.id;
   if (c.tableId) leaveTable(c); // solo games and a seat at a table don't mix
+  if (msg.op === 'state' && SOLO_GAMES[msg.game]) return send(c.ws, solo.snapshot(id));
+  if (PIT_GAMES.includes(msg.game)) return void solo.pit(id, msg);
   const op = `${msg.game}.${msg.op}`;
   switch (op) {
-    case 'plinko.state': case 'crash.state': case 'trade.state':
-      return send(c.ws, solo.snapshot(id));
     case 'plinko.bet':
       return void solo.plinko(id, { bet: msg.bet, risk: msg.risk, rows: msg.rows });
     case 'crash.bet':
@@ -250,7 +250,8 @@ const BUILD = (process.env.RAILWAY_GIT_COMMIT_SHA || String(Date.now())).slice(0
 const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8')
   .replace('href="style.css"', `href="style.css?v=${BUILD}"`)
   .replace('src="app.js"', `src="app.js?v=${BUILD}"`)
-  .replace('src="solo.js"', `src="solo.js?v=${BUILD}"`);
+  .replace('src="solo.js"', `src="solo.js?v=${BUILD}"`)
+  .replace('src="pit.js"', `src="pit.js?v=${BUILD}"`);
 const sendIndex = (_req, res) => {
   res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.type('html').send(indexHtml);

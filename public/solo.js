@@ -5,7 +5,9 @@
   const A = window.PiramidaApp;
   const { $, send, toast, tap, haptic, setBalance, fmt, show, state, tg } = A;
 
-  const TITLES = { plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз' };
+  const TITLES = { plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз', mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower' };
+  const PIT = ['mines', 'dice', 'hilo', 'roulette', 'keno', 'wheel', 'tower']; // drawn by pit.js
+  const isPit = (g) => PIT.includes(g);
   const VIEWS = { plinko: 'soloPlinko', crash: 'soloCrash', trade: 'soloTrade' };
   const BET_INPUT = { plinko: 'plBet', crash: 'crBet', trade: 'trBet' };
   const RATE = 0.00012;   // crash growth per ms (same as server/crash.js)
@@ -77,7 +79,10 @@
     show('solo');
     $('tableTitle').textContent = TITLES[game];
     for (const g of Object.keys(VIEWS)) $(VIEWS[g]).classList.toggle('hidden', g !== game);
+    $('soloPit').classList.toggle('hidden', !isPit(game));
+    $('soloFair').classList.toggle('hidden', isPit(game));
     $('soloFair').open = false;
+    if (isPit(game)) window.PiramidaPit.open(game);
     window.scrollTo(0, 0);
     send({ t: 'solo', game, op: 'state' });
     refreshAll();
@@ -89,16 +94,19 @@
     clearInterval(T.demoTimer); T.demoTimer = 0;
     clearTimeout(C.repTimer);
     P.balls.length = 0; P.flashes.length = 0; P.floats.length = 0; S.pending = 0;
+    window.PiramidaPit?.stop();
     showBalance();
   }
 
   function leave() {
-    const active = (S.game === 'crash' && C.round) || (S.game === 'trade' && T.pos);
+    const pitActive = isPit(S.game) && window.PiramidaPit?.active();
+    const active = (S.game === 'crash' && C.round) || (S.game === 'trade' && T.pos) || pitActive;
     const go = () => { stopAll(); state.soloOpen = null; S.game = null; show(state.tab || 'lobby'); send({ t: 'lobby' }); };
     if (!active) return go();
-    const text = S.game === 'crash'
-      ? 'Раунд триває й закінчиться без вас: якщо не встигнете забрати, ставка згорить. Вийти?'
-      : 'Позиція лишиться відкритою й може ліквідуватись, поки вас немає. Вийти?';
+    const text = pitActive ? 'Раунд лишиться відкритим. Якщо не повернетесь, за 3 хвилини його закриють автоматично з поточним виграшем. Вийти?'
+      : S.game === 'crash'
+        ? 'Раунд триває й закінчиться без вас: якщо не встигнете забрати, ставка згорить. Вийти?'
+        : 'Позиція лишиться відкритою й може ліквідуватись, поки вас немає. Вийти?';
     try {
       if (tg?.showConfirm) return tg.showConfirm(text, (ok) => ok && go());
     } catch { /* old clients */ }
@@ -122,11 +130,14 @@
       case 'tradeStart': return onTradeStart(m);
       case 'tick': return onTick(m);
       case 'tradeEnd': return onTradeEnd(m);
+      case 'pit': return window.PiramidaPit?.onMessage(m);
     }
   }
 
   function onState(m) {
     S.bounds = m.bounds; S.commits = m.commits; S.recent = m.recent; S.tables = m.plinkoTables; S.balance = m.balance;
+    window.PiramidaPit?.onState(m);
+    if (isPit(S.game)) return;
     showBalance();
     // restore a running round after a reconnect
     if (m.crash && !C.round) { C.round = { bet: m.crash.bet, auto: m.crash.auto, t0: performance.now() - m.crash.elapsed }; C.ended = null; crLoop(); }
@@ -723,7 +734,7 @@
 
   // ---------- refresh ----------
   function refreshButtons() {
-    if (!S.game) return;
+    if (!S.game || isPit(S.game)) return;
     const bal = S.balance - S.pending;
     if (S.game === 'plinko') {
       const b = $('plGo');
@@ -737,7 +748,7 @@
   }
 
   function refreshAll() {
-    if (!S.game) return;
+    if (!S.game || isPit(S.game)) return;
     renderFair();
     if (S.game === 'plinko') { renderPlHist(); plDraw(); }
     else if (S.game === 'crash') { renderCrHist(); crLoop(); }

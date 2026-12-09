@@ -1,4 +1,5 @@
-// Solo games against the house: Plinko, «Ракета» (crash) and «Вгору/Вниз» (leveraged price).
+// Solo games against the house: Plinko, «Ракета» (crash), «Вгору/Вниз» (leveraged price) and the
+// table-style games of pit.js (Mines, Dice, Hi-Lo, Рулетка, Keno, Колесо, Tower).
 // Every round is provably fair: before the bet the server shows sha256(seed) of the NEXT round,
 // the round is played out of that seed, and the seed is revealed with the result.
 // Rounds of «Ракета» and «Вгору/Вниз» keep running on server timers, so a dropped connection
@@ -9,12 +10,19 @@ const { newSeed, seedHash } = require('./engine');
 const plinko = require('./plinko');
 const crash = require('./crash');
 const trade = require('./trade');
+const pit = require('./pit');
 
 const BET_MIN = 10;
 const BET_MAX = 5000;
 const PLINKO_GAP_MS = 120;
 const RECENT_KEEP = 30;
-const GAMES = { plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз' };
+const IDLE_MS = 3 * 60 * 1000;   // an abandoned ladder game is cashed out by itself
+const GAMES = {
+  plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз',
+  mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower',
+};
+const PIT_GAMES = ['mines', 'dice', 'hilo', 'roulette', 'keno', 'wheel', 'tower'];
+const LADDERS = ['mines', 'hilo', 'tower'];
 
 // Payouts are whole chips. Rounding the fraction up with probability = fraction (random draw
 // from the committed seed) keeps the expected payout exactly equal to the unrounded amount,
@@ -41,7 +49,8 @@ class SoloHub {
   _u(id) {
     let u = this.users.get(id);
     if (!u) {
-      u = { seeds: {}, crash: null, trade: null, recent: { plinko: [], crash: [], trade: [] }, lastPlinko: 0 };
+      u = { seeds: {}, crash: null, trade: null, mines: null, hilo: null, tower: null, lastPlinko: 0,
+        recent: Object.fromEntries(Object.keys(GAMES).map((g) => [g, []])) };
       for (const g of Object.keys(GAMES)) this._commit(u, g);
       this.users.set(id, u);
     }
@@ -77,9 +86,12 @@ class SoloHub {
     const u = this._u(id);
     return {
       t: 'solo', ev: 'state', bounds: { min: BET_MIN, max: BET_MAX },
-      commits: { plinko: u.seeds.plinko.hash, crash: u.seeds.crash.hash, trade: u.seeds.trade.hash },
+      commits: Object.fromEntries(Object.keys(GAMES).map((g) => [g, u.seeds[g].hash])),
       recent: u.recent,
       plinkoTables: plinko.TABLES,
+      pit: this._pitConfig(),
+      ladders: { mines: u.mines && this._ladderView('mines', u.mines), hilo: u.hilo && this._ladderView('hilo', u.hilo),
+        tower: u.tower && this._ladderView('tower', u.tower) },
       crash: u.crash && this._crashView(u.crash),
       trade: u.trade && this._tradeView(u.trade),
       balance: this.wallet.balance(id),
@@ -226,19 +238,259 @@ class SoloHub {
     if (sent === false) this.release(id);
   }
 
+
+  // =====================================================================
+  // Table-style games (see pit.js)
+  // =====================================================================
+  _pitConfig() {
+    return {
+      dice: { minChance: pit.DICE.MIN_N / 100, maxChance: pit.DICE.MAX_N / 100 },
+      mines: { cells: pit.MINES.CELLS, min: pit.MINES.MIN, max: pit.MINES.MAX },
+      tower: { rows: pit.TOWER.ROWS, diffs: pit.TOWER.DIFFS },
+      keno: { n: pit.KENO.N, draw: pit.KENO.DRAW, max: pit.KENO.MAX_PICKS, tables: pit.KENO_TABLES },
+      wheel: { layouts: pit.WHEEL_LAYOUTS },
+      hilo: { ranks: pit.RANKS, suits: pit.SUITS },
+    };
+  }
+
+  // one entry point for all table-style games: msg = { game, op, ... }
+  pit(id, msg) {
+    const g = msg.game;
+    switch (`${g}.${msg.op}`) {
+      case 'dice.bet': return this.diceBet(id, msg);
+      case 'roulette.bet': return this.rouletteBet(id, msg);
+      case 'keno.bet': return this.kenoBet(id, msg);
+      case 'wheel.bet': return this.wheelBet(id, msg);
+      case 'mines.start': case 'hilo.start': case 'tower.start': return this.ladderStart(id, g, msg);
+      case 'mines.pick': case 'tower.pick': return this.ladderPick(id, g, msg);
+      case 'hilo.guess': return this.hiloGuess(id, msg);
+      case 'hilo.skip': return this.hiloSkip(id);
+      case 'mines.cashout': case 'hilo.cashout': case 'tower.cashout': return this.ladderEnd(id, g, 'cashout');
+      default: throw new Error('unknown message');
+    }
+  }
+
+  // instant games share the fast-click guard of Plinko
+  _gap(u) {
+    const t = this.now();
+    if (t - u.lastPlinko < PLINKO_GAP_MS) throw new Error('Занадто швидко');
+    u.lastPlinko = t;
+  }
+
+  // takes the bet, burns the committed seed and returns { seed, hash, nextHash }
+  _round(id, u, game, bet) {
+    bet = this._take(id, bet);
+    const { seed, hash } = u.seeds[game];
+    this._commit(u, game);
+    return { bet, seed, hash, nextHash: u.seeds[game].hash };
+  }
+
+  _finish(id, u, game, r, payout, combo, recentItem, extra) {
+    if (payout > 0) this.wallet.give(id, payout);
+    this._record(id, game, r.bet, payout, combo);
+    this._push(u, game, recentItem);
+    const msg = { t: 'solo', ev: 'pit', game, kind: 'result', bet: r.bet, payout, seed: r.seed, hash: r.hash,
+      nextHash: r.nextHash, balance: this.wallet.balance(id), ...extra };
+    this.emit(id, msg);
+    return msg;
+  }
+
+  diceBet(id, { bet, chance, over }) {
+    const u = this._u(id);
+    const n = pit.diceN(chance);
+    if (n == null) throw new Error(`Шанс: від ${pit.DICE.MIN_N / 100}% до ${pit.DICE.MAX_N / 100}%`);
+    over = !!over;
+    this._gap(u);
+    const r = this._round(id, u, 'dice', bet);
+    const roll = pit.diceRoll(r.seed);
+    const win = pit.diceWins(roll, over, n);
+    const mult = pit.diceMult(n);
+    const payout = win ? settle(r.bet * mult, r.seed) : 0;
+    return this._finish(id, u, 'dice', r, payout, `${over ? '>' : '<'} ${over ? (100 - n / 100).toFixed(2) : (n / 100).toFixed(2)} · ${(roll / 100).toFixed(2)}`,
+      { win, roll, mult: round2(mult) }, { chance: n / 100, over, roll, win, mult });
+  }
+
+  rouletteBet(id, { bets }) {
+    const u = this._u(id);
+    const v = pit.rouletteBets(bets, BET_MIN, BET_MAX);
+    this._gap(u);
+    const r = this._round(id, u, 'roulette', v.total);
+    const n = pit.rouletteSpin(r.seed);
+    const payout = pit.roulettePayout(v.bets, n);
+    return this._finish(id, u, 'roulette', r, payout, `${n}`, { n }, { n, bets: v.bets });
+  }
+
+  kenoBet(id, { bet, picks }) {
+    const u = this._u(id);
+    const p = pit.kenoPicks(picks);
+    if (!p) throw new Error(`Оберіть від 1 до ${pit.KENO.MAX_PICKS} чисел`);
+    this._gap(u);
+    const r = this._round(id, u, 'keno', bet);
+    const drawn = pit.kenoDraw(r.seed);
+    const hits = p.filter((x) => drawn.includes(x));
+    const mult = pit.KENO_TABLES[p.length][hits.length];
+    const payout = mult ? settle(r.bet * mult, r.seed) : 0;
+    return this._finish(id, u, 'keno', r, payout, `${hits.length}/${p.length}${mult ? ` ×${mult}` : ''}`,
+      { k: p.length, hits: hits.length, mult }, { picks: p, drawn, hits, mult });
+  }
+
+  wheelBet(id, { bet, risk }) {
+    const u = this._u(id);
+    const layout = pit.WHEEL_LAYOUTS[risk];
+    if (!layout) throw new Error('Невірний ризик');
+    this._gap(u);
+    const r = this._round(id, u, 'wheel', bet);
+    const seg = pit.wheelSpin(r.seed);
+    const mult = layout[seg];
+    const payout = mult ? settle(r.bet * mult, r.seed) : 0;
+    return this._finish(id, u, 'wheel', r, payout, `×${mult}`, { mult }, { risk, seg, mult });
+  }
+
+  // ---------- ladders: Mines, Hi-Lo, Tower ----------
+  _ladderMult(g, s) {
+    if (g === 'mines') return pit.minesMult(s.count, s.k);
+    if (g === 'tower') return pit.towerMult(s.diff, s.k);
+    return s.k ? pit.RTP / s.surv : 1;
+  }
+
+  _ladderNext(g, s) {
+    if (g === 'mines') return pit.minesMult(s.count, s.k + 1);
+    if (g === 'tower') return pit.towerMult(s.diff, s.k + 1);
+    return null;
+  }
+
+  _ladderView(g, s) {
+    const v = { bet: s.bet, hash: s.hash, k: s.k, mult: round2(this._ladderMult(g, s)) };
+    if (g === 'mines') { v.count = s.count; v.picked = s.picked; v.next = round2(this._ladderNext(g, s)); }
+    if (g === 'tower') { v.diff = s.diff; v.picks = s.picks; v.next = round2(this._ladderNext(g, s)); }
+    if (g === 'hilo') { v.trail = s.cards.slice(0, s.idx + 1); v.steps = s.steps; v.skips = s.skips; v.chances = this._hiloChances(s); }
+    return v;
+  }
+
+  _hiloChances(s) {
+    const rank = s.cards[s.idx].rank;
+    return { hi: pit.hiloChance(rank, 'hi'), lo: pit.hiloChance(rank, 'lo'), eq: pit.hiloChance(rank, 'eq') };
+  }
+
+  _ladderTouch(id, g, s) {
+    clearTimeout(s.timer);
+    s.timer = setTimeout(() => this.ladderEnd(id, g, 'idle'), IDLE_MS);
+    s.timer.unref?.();
+  }
+
+  ladderStart(id, g, msg) {
+    const u = this._u(id);
+    if (u[g]) throw new Error('Раунд уже триває');
+    let s;
+    if (g === 'mines') {
+      const count = Number(msg.count);
+      if (!Number.isInteger(count) || count < pit.MINES.MIN || count > pit.MINES.MAX) throw new Error('Невірна кількість мін');
+      s = { count, picked: [] };
+    } else if (g === 'tower') {
+      if (!pit.TOWER.DIFFS[msg.diff]) throw new Error('Невірна складність');
+      s = { diff: msg.diff, picks: [] };
+    } else s = { idx: 0, surv: 1, steps: 0, skips: 0 };
+    const r = this._round(id, u, g, msg.bet);
+    Object.assign(s, { seed: r.seed, hash: r.hash, bet: r.bet, k: 0, timer: null });
+    if (g === 'mines') s.layout = pit.minesLayout(s.seed, s.count);
+    else if (g === 'tower') s.layout = pit.towerLayout(s.seed, s.diff);
+    else s.cards = pit.hiloCards(s.seed);
+    u[g] = s;
+    this._ladderTouch(id, g, s);
+    this.emit(id, { t: 'solo', ev: 'pit', game: g, kind: 'start', ...this._ladderView(g, s), nextHash: r.nextHash, balance: this.wallet.balance(id) });
+  }
+
+  ladderPick(id, g, msg) {
+    const u = this._u(id);
+    const s = u[g];
+    if (!s) throw new Error('Немає активного раунду');
+    const cell = Number(msg.cell);
+    let hit;
+    if (g === 'mines') {
+      if (!Number.isInteger(cell) || cell < 0 || cell >= pit.MINES.CELLS || s.picked.includes(cell)) throw new Error('Невірна клітинка');
+      hit = s.layout.includes(cell);
+      if (!hit) s.picked.push(cell);
+    } else {
+      const w = pit.TOWER.DIFFS[s.diff].w;
+      if (!Number.isInteger(cell) || cell < 0 || cell >= w) throw new Error('Невірна плитка');
+      hit = s.layout[s.k].includes(cell);
+      if (!hit) s.picks.push(cell);
+    }
+    if (hit) return this.ladderEnd(id, g, 'bust', cell);
+    s.k++;
+    const mult = this._ladderMult(g, s);
+    const full = g === 'mines' ? s.k >= pit.MINES.CELLS - s.count : s.k >= pit.TOWER.ROWS;
+    if (full || mult >= pit.MAX_MULT) return this.ladderEnd(id, g, 'max');
+    this._ladderTouch(id, g, s);
+    this.emit(id, { t: 'solo', ev: 'pit', game: g, kind: 'step', cell, k: s.k, mult: round2(mult), next: round2(this._ladderNext(g, s)) });
+  }
+
+  hiloGuess(id, { dir }) {
+    const u = this._u(id);
+    const s = u.hilo;
+    if (!s) throw new Error('Немає активного раунду');
+    if (!['hi', 'lo', 'eq'].includes(dir)) throw new Error('Невірний вибір');
+    const cur = s.cards[s.idx];
+    const p = pit.hiloChance(cur.rank, dir);
+    if (!(p > 0)) throw new Error('Цей варіант неможливий');
+    const next = s.cards[s.idx + 1];
+    s.steps++;
+    if (!pit.hiloWins(cur.rank, next.rank, dir)) { s.idx++; return this.ladderEnd(id, 'hilo', 'bust', dir); }
+    s.idx++; s.k++; s.surv *= p;
+    const mult = this._ladderMult('hilo', s);
+    if (mult >= pit.MAX_MULT) return this.ladderEnd(id, 'hilo', 'max');
+    this._ladderTouch(id, 'hilo', s);
+    this.emit(id, { t: 'solo', ev: 'pit', game: 'hilo', kind: 'step', dir, card: next, k: s.k, mult: round2(mult), chances: this._hiloChances(s) });
+  }
+
+  hiloSkip(id) {
+    const s = this._u(id).hilo;
+    if (!s) throw new Error('Немає активного раунду');
+    if (s.skips >= pit.HILO.MAX_SKIPS) throw new Error('Пропусків більше немає');
+    s.skips++; s.idx++;
+    this._ladderTouch(id, 'hilo', s);
+    this.emit(id, { t: 'solo', ev: 'pit', game: 'hilo', kind: 'skip', card: s.cards[s.idx], skips: s.skips, chances: this._hiloChances(s) });
+  }
+
+  // reason: 'cashout' | 'idle' | 'max' (auto) → paid; 'bust' → lost
+  ladderEnd(id, g, reason, detail) {
+    const u = this._u(id);
+    const s = u[g];
+    if (!s) throw new Error('Немає активного раунду');
+    clearTimeout(s.timer);
+    u[g] = null;
+    const lost = reason === 'bust';
+    const mult = lost ? 0 : this._ladderMult(g, s);
+    const payout = lost ? 0 : s.k === 0 ? s.bet : settle(s.bet * mult, s.seed);
+    if (payout > 0) this.wallet.give(id, payout);
+    const combo = g === 'mines' ? `${s.count} 💣 · ${s.k} ✓` : g === 'tower' ? `${pit.TOWER.DIFFS[s.diff].name} · ${s.k}/${pit.TOWER.ROWS}`
+      : `${s.k} ✓`;
+    this._record(id, g, s.bet, payout, `${combo}${lost ? ' · програш' : s.k ? ` ×${mult.toFixed(2)}` : ' · повернено'}`);
+    this._push(u, g, { k: s.k, win: !lost && s.k > 0, mult: round2(mult) });
+    const msg = { t: 'solo', ev: 'pit', game: g, kind: 'end', reason, bust: lost, k: s.k, mult: round2(mult), bet: s.bet, payout,
+      seed: s.seed, hash: s.hash, nextHash: u.seeds[g].hash, balance: this.wallet.balance(id) };
+    if (g === 'mines') { msg.mines = s.layout; msg.picked = s.picked; msg.cell = detail; }
+    if (g === 'tower') { msg.layout = s.layout; msg.picks = s.picks; msg.cell = detail; msg.diff = s.diff; }
+    if (g === 'hilo') { msg.card = s.cards[s.idx]; msg.dir = detail; }
+    const sent = this.emit(id, msg);
+    if (sent === false) this.release(id);
+    return msg;
+  }
+
   // drop per-user state when nobody is playing (called when the client leaves for good)
   release(id) {
     const u = this.users.get(id);
-    if (u && !u.crash && !u.trade) this.users.delete(id);
+    if (u && !u.crash && !u.trade && !u.mines && !u.hilo && !u.tower) this.users.delete(id);
   }
 
   destroy() {
     for (const u of this.users.values()) {
       if (u.crash) clearTimeout(u.crash.timer);
       if (u.trade) clearInterval(u.trade.timer);
+      for (const g of LADDERS) if (u[g]) clearTimeout(u[g].timer);
     }
     this.users.clear();
   }
 }
 
-module.exports = { SoloHub, settle, BET_MIN, BET_MAX, GAMES };
+module.exports = { SoloHub, settle, BET_MIN, BET_MAX, GAMES, PIT_GAMES, IDLE_MS };
