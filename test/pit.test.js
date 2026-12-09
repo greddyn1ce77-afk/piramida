@@ -432,3 +432,40 @@ test('baccarat: hub round is committed, deterministic and settles all three bets
     assert.ok(Math.abs(rtp - 0.97) < (side === 'tie' ? 0.1 : 0.04), `${side} ${rtp}`);
   }
 });
+
+// ------------------------------------------------------------------ slots
+
+test('slots: the paytable returns ≈ 97% (exact), symbol weights add up and the line logic works', () => {
+  assert.ok(Math.abs(pit.slotsExpected() - 0.97) < 0.0005, String(pit.slotsExpected()));
+  assert.strictEqual(pit.SLOTS.WEIGHTS.reduce((a, b) => a + b, 0), 100);
+  for (const line of pit.SLOTS.LINES) { assert.strictEqual(line.length, 5); assert.ok(line.every((r) => r >= 0 && r <= 2)); }
+  // pays grow with the number of symbols and with symbol rarity
+  pit.SLOT_PAYS.forEach((p, i) => { assert.ok(p[0] < p[1] && p[1] < p[2]); if (i) assert.ok(p[0] > pit.SLOT_PAYS[i - 1][0]); });
+  // evaluation: a full middle row of cherries pays the 5-of-a-kind, nothing else lines up
+  const g = [[1, 2, 3, 4, 5], [0, 0, 0, 0, 0], [2, 3, 4, 5, 6]];
+  const e = pit.slotsEval(g);
+  const mid = e.wins.find((w) => w.line === 0);
+  assert.strictEqual(mid.n, 5);
+  assert.strictEqual(mid.pay, pit.SLOT_PAYS[0][2]);
+  // a break after two symbols pays nothing
+  assert.strictEqual(pit.slotsEval([[1, 1, 2, 3, 4], [5, 5, 6, 7, 0], [2, 2, 3, 4, 5]]).wins.length, 0);
+  // exactly 3 on a line, the 4th differs
+  const e3 = pit.slotsEval([[3, 3, 3, 4, 4], [0, 1, 2, 5, 6], [7, 6, 5, 0, 1]]);
+  assert.ok(e3.wins.some((w) => w.line === 1 && w.n === 3));
+});
+
+test('slots: monte carlo return matches the exact one; hub round settles and is fair', () => {
+  let sum = 0;
+  const N = 150000;
+  for (let i = 0; i < N; i++) sum += pit.slotsEval(pit.slotsSpin('sl' + i)).mult;
+  assert.ok(Math.abs(sum / N - pit.slotsExpected()) < 0.04, String(sum / N));
+  const { hub, wallet } = makeHub();
+  const commit = hub.snapshot('u1').commits.slots;
+  const before = wallet.balance('u1');
+  const m = hub.slotsBet('u1', { bet: 100 });
+  assert.strictEqual(seedHash(m.seed), commit);
+  assert.deepStrictEqual(m.grid, pit.slotsSpin(m.seed));
+  assert.strictEqual(wallet.balance('u1'), before - 100 + m.payout);
+  if (!m.wins.length) assert.strictEqual(m.payout, 0);
+  assert.strictEqual(hub.snapshot('u1').pit.slots.symbols.length, 8);
+});

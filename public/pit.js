@@ -7,7 +7,7 @@
   const root = $('soloPit');
   const RTP = 0.97;
 
-  const NAMES = { mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower', baccarat: 'Баккара' };
+  const NAMES = { mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower', baccarat: 'Баккара', slots: 'Слоти' };
   const P = { game: null, cfg: null, bounds: { min: 10, max: 5000 }, balance: 0, commits: {}, recent: {}, fair: {}, ladders: {}, busyUntil: 0, timers: [], raf: 0 };
 
   const store = {
@@ -993,6 +993,92 @@
     },
     hist: (it) => ['bc-' + it.outcome, { player: 'Г', banker: 'Б', tie: 'Н' }[it.outcome]],
     recent: (m) => ({ outcome: m.outcome, side: m.side, win: m.mult > 1 }),
+  };
+
+
+  // ---------------------------------------------------------------- СЛОТИ
+  const SL = { spinning: false, grid: null, last: null };
+  G.slots = {
+    get rules() {
+      const c = P.cfg.slots;
+      const rows = c.symbols.map((s, i) => `<tr><td>${s}</td><td>${c.pays[i][0]}×</td><td>${c.pays[i][1]}×</td><td>${c.pays[i][2]}×</td></tr>`).join('');
+      return `<li>5 барабанів × 3 ряди і <b>10 ліній виплат</b>. Ставка ділиться між лініями. Виграє лінія, де від першого барабана зліва підряд 3, 4 або 5 однакових символів.</li>
+        <li>Виплати нижче — у <b>ставках</b> за кожну виграшну лінію (ставка входить у виплату). Виграшні лінії сумуються.</li>
+        <table class="pay-table"><tr><th></th><th>3</th><th>4</th><th>5</th></tr>${rows}</table>
+        <li>Повернення на дистанції ≈ <b>97%</b>.</li>`;
+    },
+    how: 'Кожна з 15 клітинок — незалежний витяг із HMAC-SHA256 від ключа з додатком «:slots» (по порядку: барабан за барабаном, зверху вниз) за вагами символів. Ключ відкривається одразу після спіну.',
+    html() {
+      const cells = Array.from({ length: 15 }, (_, i) => `<div class="sl-cell" data-r="${i % 3}" data-c="${Math.floor(i / 3)}"></div>`).join('');
+      return `<div class="stage pit-stage sl-stage" id="sStage"><div class="sl-grid" id="slGrid">${cells}</div><div class="sl-win hidden" id="slWin"></div></div>
+        <div class="solo-ctl">${betBox()}<button class="btn gold block big" id="slGo" data-act="go">Крутити</button></div>`;
+    },
+    init() {
+      SL.spinning = false;
+      if (!SL.grid) SL.grid = [[0, 1, 2, 3, 4], [5, 6, 7, 0, 1], [2, 3, 4, 5, 6]];
+      this.paint(SL.grid);
+      this.refresh();
+    },
+    paint(grid, cls = '') {
+      document.querySelectorAll('#slGrid .sl-cell').forEach((c) => {
+        c.className = 'sl-cell ' + cls;
+        c.textContent = P.cfg.slots.symbols[grid[Number(c.dataset.r)][Number(c.dataset.c)]];
+      });
+    },
+    act(a) {
+      if (a !== 'go' || SL.spinning || busy() || !checkBet()) return;
+      tap(); lock(); sendOp('bet', { bet: betVal() }); this.refresh();
+    },
+    refresh() {
+      if (!el('slGo')) return;
+      const go = el('slGo');
+      go.textContent = `Крутити · ${fmt(betVal())}`;
+      go.disabled = SL.spinning || busy() || !betOk() || betVal() > P.balance;
+    },
+    onMessage(m) {
+      unlock();
+      SL.spinning = true;
+      shown(m.balance - m.payout);
+      el('slWin').classList.add('hidden');
+      const cells = [...document.querySelectorAll('#slGrid .sl-cell')];
+      const nSym = P.cfg.slots.symbols.length;
+      const stopAt = [0, 1, 2, 3, 4].map((c) => 700 + c * 380);
+      const t0 = performance.now();
+      cells.forEach((c) => c.classList.remove('hit', 'dim'));
+      const tick = () => {
+        const dt = performance.now() - t0;
+        let all = true;
+        cells.forEach((c) => {
+          const col = Number(c.dataset.c);
+          if (dt >= stopAt[col]) { c.textContent = P.cfg.slots.symbols[m.grid[Number(c.dataset.r)][col]]; c.classList.remove('spin'); }
+          else { all = false; c.classList.add('spin'); c.textContent = P.cfg.slots.symbols[Math.floor(Math.random() * nSym)]; }
+        });
+        if (all) return this.done(m);
+        P.raf = setTimeout(tick, 70);
+        P.timers.push(P.raf);
+      };
+      tick();
+    },
+    done(m) {
+      SL.spinning = false; SL.grid = m.grid;
+      shown(m.balance);
+      const cells = [...document.querySelectorAll('#slGrid .sl-cell')];
+      if (m.wins.length) {
+        const lit = new Set();
+        for (const w of m.wins) for (let c = 0; c < w.n; c++) lit.add(`${P.cfg.slots.lines[w.line][c]}:${c}`);
+        cells.forEach((c) => c.classList.add(lit.has(`${c.dataset.r}:${c.dataset.c}`) ? 'hit' : 'dim'));
+        const win = el('slWin');
+        win.className = 'sl-win';
+        win.textContent = `+${fmt(m.payout - m.bet >= 0 ? m.payout : m.payout)} · ${multTxt(m.mult)}`;
+        haptic(m.payout > m.bet ? 'success' : 'light');
+      } else tap();
+      pop('sStage', m.payout >= m.bet ? `+${fmt(m.payout - m.bet)}` : `−${fmt(m.bet - m.payout)}`, m.payout >= m.bet);
+      P.fair.slots = { seed: m.seed, hash: m.hash }; P.commits.slots = m.nextHash;
+      pushRecent('slots', this.recent(m));
+      this.refresh(); renderHist(); renderFair();
+    },
+    hist: (it) => [it.mult >= 1 ? 'win' : it.mult > 0 ? 'mid' : 'loss', it.mult ? multTxt(it.mult) : '0'],
+    recent: (m) => ({ mult: m.mult }),
   };
 
   // =====================================================================

@@ -19,9 +19,9 @@ const RECENT_KEEP = 30;
 const IDLE_MS = 3 * 60 * 1000;   // an abandoned ladder game is cashed out by itself
 const GAMES = {
   plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз',
-  mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower', baccarat: 'Баккара',
+  mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower', baccarat: 'Баккара', slots: 'Слоти',
 };
-const PIT_GAMES = ['mines', 'dice', 'hilo', 'roulette', 'keno', 'wheel', 'tower', 'baccarat'];
+const PIT_GAMES = ['mines', 'dice', 'hilo', 'roulette', 'keno', 'wheel', 'tower', 'baccarat', 'slots'];
 const LADDERS = ['mines', 'hilo', 'tower'];
 
 // Payouts are whole chips. Rounding the fraction up with probability = fraction (random draw
@@ -251,6 +251,7 @@ class SoloHub {
       wheel: { layouts: pit.WHEEL_LAYOUTS },
       hilo: { ranks: pit.RANKS, suits: pit.SUITS },
       baccarat: { mult: pit.BACCARAT.MULT },
+      slots: { symbols: pit.SLOTS.SYMBOLS, pays: pit.SLOT_PAYS, lines: pit.SLOTS.LINES },
     };
   }
 
@@ -263,6 +264,7 @@ class SoloHub {
       case 'keno.bet': return this.kenoBet(id, msg);
       case 'wheel.bet': return this.wheelBet(id, msg);
       case 'baccarat.bet': return this.baccaratBet(id, msg);
+      case 'slots.bet': return this.slotsBet(id, msg);
       case 'mines.start': case 'hilo.start': case 'tower.start': return this.ladderStart(id, g, msg);
       case 'mines.pick': case 'tower.pick': return this.ladderPick(id, g, msg);
       case 'hilo.guess': return this.hiloGuess(id, msg);
@@ -360,6 +362,17 @@ class SoloHub {
     const names = { player: 'Гравець', banker: 'Банкір', tie: 'Нічия' };
     return this._finish(id, u, 'baccarat', r, payout, `${names[side]} ${h.pTotal}:${h.bTotal} · ${names[h.outcome]}${mult === 1 ? ' · повернено' : ''}`,
       { outcome: h.outcome, side, win: mult > 1 }, { side, player: h.player, banker: h.banker, pTotal: h.pTotal, bTotal: h.bTotal, outcome: h.outcome, mult });
+  }
+
+  slotsBet(id, { bet }) {
+    const u = this._u(id);
+    this._gap(u);
+    const r = this._round(id, u, 'slots', bet);
+    const grid = pit.slotsSpin(r.seed);
+    const { wins, mult } = pit.slotsEval(grid);
+    const payout = mult ? settle(r.bet * mult, r.seed) : 0;
+    return this._finish(id, u, 'slots', r, payout, mult ? `×${round2(mult)} · ${wins.length} лін.` : 'без виграшу',
+      { mult: round2(mult) }, { grid, wins, mult });
   }
 
   // ---------- ladders: Mines, Hi-Lo, Tower ----------

@@ -1,4 +1,4 @@
-// Pure math of the table-style solo games: Mines, Dice, Hi-Lo, Рулетка, Keno, Колесо, Tower, Баккара.
+// Pure math of the table-style solo games: Mines, Dice, Hi-Lo, Рулетка, Keno, Колесо, Tower, Баккара, Слоти.
 // Everything is derived from the round seed (committed as a hash before the bet).
 // RTP is 97% everywhere except the roulette, which keeps the classic European 36/37 (97.30%).
 //
@@ -287,6 +287,77 @@ function baccaratMult(side, outcome) {
   return side === outcome ? BACCARAT.MULT[side] : 0;
 }
 
+// ---------------------------------------------------------------- Слоти
+// 5 reels × 3 rows, 10 paylines read left to right, 3+ equal symbols from the first reel pay.
+// Every cell is an independent draw with the symbol weights below, so each payline sees five independent
+// symbols and the return is the exact sum over the lines. Pays are in units of the TOTAL bet per winning
+// line (the bet is spread over 10 lines); the table is the base shape scaled to 97% and rounded to 0.01.
+const SLOTS = {
+  COLS: 5, ROWS: 3,
+  SYMBOLS: ['🍒', '🍋', '🍊', '🍇', '🔔', '⭐', '💎', '7️⃣'],
+  WEIGHTS: [24, 20, 16, 13, 10, 8, 5, 4],   // out of 100
+  LINES: [[1, 1, 1, 1, 1], [0, 0, 0, 0, 0], [2, 2, 2, 2, 2], [0, 1, 2, 1, 0], [2, 1, 0, 1, 2],
+    [0, 0, 1, 2, 2], [2, 2, 1, 0, 0], [1, 0, 0, 0, 1], [1, 2, 2, 2, 1], [0, 1, 1, 1, 0]],
+  BASE: [[2, 5, 15], [2.5, 6, 20], [3, 8, 25], [4, 10, 40], [6, 20, 80], [10, 40, 200], [20, 100, 500], [40, 250, 1000]],
+};
+const slotProb = (sym) => SLOTS.WEIGHTS[sym] / 100;
+// probability that a payline starts with exactly n (3, 4, 5) equal symbols of `sym` (from the left)
+function slotLineP(sym, n) {
+  const p = slotProb(sym);
+  return n === 5 ? p ** 5 : p ** n * (1 - p);
+}
+function slotsReturn(pays) {
+  let e = 0;
+  for (let s = 0; s < SLOTS.SYMBOLS.length; s++) for (let n = 3; n <= 5; n++) e += slotLineP(s, n) * pays[s][n - 3];
+  return e * SLOTS.LINES.length;
+}
+function buildSlotPays() {
+  const base = SLOTS.BASE;
+  const f = RTP / slotsReturn(base.map((r) => r.map((v) => v / SLOTS.LINES.length)));
+  const pays = base.map((r) => r.map((v) => round2((v * f) / SLOTS.LINES.length)));
+  // rounding moved the return a bit: walk it back in 0.01 steps on the entries that fit best
+  for (let pass = 0; pass < 40; pass++) {
+    const resid = RTP - slotsReturn(pays);
+    if (Math.abs(resid) < 0.0003) break;
+    let best = null;
+    for (let sym = 0; sym < pays.length; sym++) for (let k = 0; k < 3; k++) {
+      const w = slotLineP(sym, k + 3) * SLOTS.LINES.length * 0.01;
+      const st = resid > 0 ? 1 : -1;
+      if (pays[sym][k] + st * 0.01 < 0.1 || w > Math.abs(resid) * 1.5) continue;
+      const err = Math.abs(resid - st * w);
+      if (!best || err < best.err) best = { sym, k, st, err };
+    }
+    if (!best) break;
+    pays[best.sym][best.k] = round2(pays[best.sym][best.k] + best.st * 0.01);
+  }
+  return pays;
+}
+const SLOT_PAYS = buildSlotPays();
+const slotsExpected = () => slotsReturn(SLOT_PAYS);
+
+function slotsSpin(seed) {
+  const randInt = seededRandInt(seed + ':slots');
+  const cum = [];
+  SLOTS.WEIGHTS.reduce((a, w, i) => { cum[i] = a + w; return a + w; }, 0);
+  const grid = Array.from({ length: SLOTS.ROWS }, () => new Array(SLOTS.COLS));
+  for (let c = 0; c < SLOTS.COLS; c++) for (let r = 0; r < SLOTS.ROWS; r++) {
+    const x = randInt(100);
+    grid[r][c] = cum.findIndex((v) => x < v);
+  }
+  return grid;
+}
+// → { mult (× total bet), wins: [{ line, sym, n, pay }] }
+function slotsEval(grid) {
+  const wins = [];
+  SLOTS.LINES.forEach((line, li) => {
+    const sym = grid[line[0]][0];
+    let n = 1;
+    while (n < SLOTS.COLS && grid[line[n]][n] === sym) n++;
+    if (n >= 3) wins.push({ line: li, sym, n, pay: SLOT_PAYS[sym][n - 3] });
+  });
+  return { wins, mult: round2(wins.reduce((a, w) => a + w.pay, 0) * 1e6) / 1e6 };
+}
+
 module.exports = {
   RTP, MAX_MULT, choose,
   DICE, diceN, diceMult, diceRoll, diceWins,
@@ -297,4 +368,5 @@ module.exports = {
   KENO, KENO_TABLES, kenoProbs, kenoExpected, kenoPicks, kenoDraw,
   WHEEL, WHEEL_LAYOUTS, wheelSpin, wheelExpected,
   BACCARAT, baccVal, baccaratPlay, baccaratDeal, baccaratMult,
+  SLOTS, SLOT_PAYS, slotsExpected, slotsSpin, slotsEval,
 };
