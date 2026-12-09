@@ -180,6 +180,7 @@ function leaveTable(c) {
 function handleSolo(c, msg) {
   const id = c.user.id;
   if (c.tableId) leaveTable(c); // solo games and a seat at a table don't mix
+  if (msg.game === 'rocket') return void solo.rocketOp(id, c.user.name, msg);
   if (msg.op === 'state' && SOLO_GAMES[msg.game]) return send(c.ws, solo.snapshot(id));
   if (PIT_GAMES.includes(msg.game)) return void solo.pit(id, msg);
   const op = `${msg.game}.${msg.op}`;
@@ -255,7 +256,8 @@ const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8')
   .replace('href="style.css"', `href="style.css?v=${BUILD}"`)
   .replace('src="app.js"', `src="app.js?v=${BUILD}"`)
   .replace('src="solo.js"', `src="solo.js?v=${BUILD}"`)
-  .replace('src="pit.js"', `src="pit.js?v=${BUILD}"`);
+  .replace('src="pit.js"', `src="pit.js?v=${BUILD}"`)
+  .replace('src="rocket.js"', `src="rocket.js?v=${BUILD}"`);
 const sendIndex = (_req, res) => {
   res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.type('html').send(indexHtml);

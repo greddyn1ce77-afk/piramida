@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const { newSeed, seedHash } = require('./engine');
 const plinko = require('./plinko');
 const crash = require('./crash');
+const { RocketRoom } = require('./rocket');
 const trade = require('./trade');
 const pit = require('./pit');
 
@@ -44,6 +45,7 @@ class SoloHub {
     this.emit = emit;       // (userId, message) => false when the player is offline
     this.now = now;
     this.users = new Map();
+    this.rocket = new RocketRoom({ wallet, emit, settle, now });
   }
 
   _u(id) {
@@ -120,6 +122,17 @@ class SoloHub {
       nextHash: u.seeds.plinko.hash, balance: this.wallet.balance(id) };
     this.emit(id, msg);
     return msg;
+  }
+
+  // ---------- Спільна ракета ----------
+  rocketOp(id, name, msg) {
+    switch (msg.op) {
+      case 'join': case 'state': return this.rocket.join(id, name);
+      case 'leave': return this.rocket.leave(id);
+      case 'bet': return this.rocket.bet(id, name, { bet: msg.bet, auto: msg.auto });
+      case 'cashout': return this.rocket.cashout(id);
+      default: throw new Error('unknown message');
+    }
   }
 
   // ---------- Ракета ----------
@@ -508,11 +521,13 @@ class SoloHub {
 
   // drop per-user state when nobody is playing (called when the client leaves for good)
   release(id) {
+    this.rocket.leave(id);
     const u = this.users.get(id);
     if (u && !u.crash && !u.trade && !u.mines && !u.hilo && !u.tower) this.users.delete(id);
   }
 
   destroy() {
+    this.rocket.destroy();
     for (const u of this.users.values()) {
       if (u.crash) clearTimeout(u.crash.timer);
       if (u.trade) clearInterval(u.trade.timer);

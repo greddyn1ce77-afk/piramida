@@ -176,6 +176,15 @@
             <g transform="translate(128 30) rotate(32)"><path d="M0 -20 C9 -10 9 6 6 14 H-6 C-9 6 -9 -10 0 -20Z" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="2"/><circle cx="0" cy="-3" r="3.5" fill="currentColor"/><path d="M-6 8 L-13 17 L-6 14Z M6 8 L13 17 L6 14Z" fill="url(#goldG)"/><path d="M-3 16 L0 27 L3 16Z" fill="currentColor" opacity=".8"/></g>
           </svg>
         </button>
+        <button class="tile" data-solo="rocket">
+          <span class="tile-title">Спільна ракета</span>
+          <span class="tile-sub">Один політ на всіх</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <path d="M14 108 C60 104 98 84 128 30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="5 5" opacity=".6"/>
+            <g transform="translate(128 30) rotate(32)"><path d="M0 -20 C9 -10 9 6 6 14 H-6 C-9 6 -9 -10 0 -20Z" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="2"/><circle cx="0" cy="-3" r="3.5" fill="currentColor"/><path d="M-6 8 L-13 17 L-6 14Z M6 8 L13 17 L6 14Z" fill="url(#goldG)"/><path d="M-3 16 L0 27 L3 16Z" fill="currentColor" opacity=".8"/></g>
+            <g fill="currentColor" opacity=".75"><circle cx="30" cy="30" r="5"/><circle cx="48" cy="46" r="5"/><circle cx="26" cy="54" r="5"/></g>
+          </svg>
+        </button>
         <button class="tile" data-solo="trade">
           <span class="tile-title">Вгору/Вниз</span>
           <span class="tile-sub">Ціна з плечем</span>
@@ -606,6 +615,62 @@
         </details>
       </section>
 
+      <!-- СПІЛЬНА РАКЕТА -->
+      <section class="solo-view hidden" id="soloRocket">
+        <div class="mult-hist" id="rkHist"></div>
+        <div class="stage cr-stage">
+          <canvas id="rkCanvas"></canvas>
+          <div class="cr-over">
+            <div class="cr-mult" id="rkMult">—</div>
+            <div class="cr-note" id="rkNote">Підключаємось…</div>
+          </div>
+        </div>
+        <div class="rk-bar"><div id="rkBar"></div></div>
+        <div class="solo-ctl">
+          <div class="bet-box">
+            <div class="opt-title">Ставка</div>
+            <div class="bet-row">
+              <button class="btn sm ghost" data-rbet="half">½</button>
+              <input class="bet-input" id="rkBet" type="number" inputmode="numeric" min="10" max="5000" value="50">
+              <button class="btn sm ghost" data-rbet="dbl">2×</button>
+              <button class="btn sm ghost" data-rbet="max">Макс</button>
+            </div>
+          </div>
+          <div class="bet-box">
+            <div class="opt-title">Авто-вивід на множнику (необов'язково)</div>
+            <div class="bet-row">
+              <input class="bet-input" id="rkAuto" type="number" inputmode="decimal" min="1.01" max="1000" step="0.01" placeholder="наприклад 2.00">
+              <button class="btn sm ghost" data-rauto="1.5">1.5×</button>
+              <button class="btn sm ghost" data-rauto="2">2×</button>
+              <button class="btn sm ghost" data-rauto="5">5×</button>
+            </div>
+          </div>
+          <button class="btn gold block big" id="rkGo">Поставити</button>
+        </div>
+        <div class="panel rk-list">
+          <div class="rk-head"><span class="opt-title">Гравці в польоті</span><span class="muted xs" id="rkCount"></span></div>
+          <div id="rkPlayers"></div>
+        </div>
+        <details class="panel">
+          <summary>Правила «Спільної ракети»</summary>
+          <ul>
+            <li>Раунди йдуть один за одним для всіх гравців. 8 секунд приймаються ставки, потім ракета злітає, і множник росте. Усі бачать один і той самий політ.</li>
+            <li>Кожен сам натискає <b>Забрати</b> до вибуху й отримує ставку × поточний множник. Не встигли — ставка згоряє. Ставку на політ, що вже йде, зробити не можна.</li>
+            <li><b>Авто-вивід</b> сам забере виграш на потрібному множнику, навіть якщо ви вийшли з гри. Під час польоту ви бачите ставки й виграші інших гравців.</li>
+            <li>Момент вибуху вирішений ще до ставок. Його хеш видно з початку раунду, а ключ відкривається після вибуху. Шанс дожити до множника M дорівнює 97% / M, тож на дистанції повертається <b>97%</b>, як би ви не грали. Іноді ракета вибухає одразу (1.00×).</li>
+          </ul>
+        </details>
+        <details class="panel fair solo-fair">
+          <summary>Перевірити чесність польоту</summary>
+          <p class="small muted">Хеш поточного польоту (відомий до ставок): <code id="rkfNext">—</code></p>
+          <p class="small muted">Ключ останнього польоту: <code id="rkfSeed">—</code></p>
+          <p class="small muted">Хеш останнього польоту: <code id="rkfHash">—</code></p>
+          <button class="btn sm ghost" data-rfair="1">Звірити sha256(ключ) з хешем</button>
+          <p class="small muted" id="rkfRes"></p>
+          <p class="small muted">Момент вибуху виводиться з HMAC-SHA256(ключ, «crash»): 53 біти дають число u від 0 до 1, вибух = 0.97 / (1 − u), округлено вниз до 0.01 (від 1.00 до 1000). Ключ спільний для всіх гравців раунду.</p>
+        </details>
+      </section>
+
       <!-- ВГОРУ/ВНИЗ -->
       <section class="solo-view hidden" id="soloTrade">
         <div class="tr-top">
@@ -763,5 +828,6 @@
   <script src="app.js"></script>
   <script src="solo.js"></script>
   <script src="pit.js"></script>
+  <script src="rocket.js"></script>
 </body>
 </html>

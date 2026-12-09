@@ -5,10 +5,10 @@
   const A = window.PiramidaApp;
   const { $, send, toast, tap, haptic, setBalance, fmt, show, state, tg } = A;
 
-  const TITLES = { plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз', mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower', baccarat: 'Баккара', slots: 'Слоти' };
+  const TITLES = { plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз', mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower', baccarat: 'Баккара', slots: 'Слоти', rocket: 'Спільна ракета' };
   const PIT = ['mines', 'dice', 'hilo', 'roulette', 'keno', 'wheel', 'tower', 'baccarat', 'slots']; // drawn by pit.js
   const isPit = (g) => PIT.includes(g);
-  const VIEWS = { plinko: 'soloPlinko', crash: 'soloCrash', trade: 'soloTrade' };
+  const VIEWS = { plinko: 'soloPlinko', crash: 'soloCrash', trade: 'soloTrade', rocket: 'soloRocket' };
   const BET_INPUT = { plinko: 'plBet', crash: 'crBet', trade: 'trBet' };
   const RATE = 0.00012;   // crash growth per ms (same as server/crash.js)
   const STEP = 0.002;     // price step per tick (same as server/trade.js)
@@ -80,11 +80,12 @@
     $('tableTitle').textContent = TITLES[game];
     for (const g of Object.keys(VIEWS)) $(VIEWS[g]).classList.toggle('hidden', g !== game);
     $('soloPit').classList.toggle('hidden', !isPit(game));
-    $('soloFair').classList.toggle('hidden', isPit(game));
+    $('soloFair').classList.toggle('hidden', isPit(game) || game === 'rocket');
     $('soloFair').open = false;
     if (isPit(game)) window.PiramidaPit.open(game);
     window.scrollTo(0, 0);
-    send({ t: 'solo', game, op: 'state' });
+    if (game === 'rocket') window.PiramidaRocket.open();
+    else send({ t: 'solo', game, op: 'state' });
     refreshAll();
     requestAnimationFrame(() => { refreshAll(); if (game === 'trade') trStartDemo(); });
   }
@@ -95,15 +96,18 @@
     clearTimeout(C.repTimer);
     P.balls.length = 0; P.flashes.length = 0; P.floats.length = 0; S.pending = 0;
     window.PiramidaPit?.stop();
+    window.PiramidaRocket?.stop();
     showBalance();
   }
 
   function leave() {
     const pitActive = isPit(S.game) && window.PiramidaPit?.active();
-    const active = (S.game === 'crash' && C.round) || (S.game === 'trade' && T.pos) || pitActive;
+    const rocketActive = S.game === 'rocket' && window.PiramidaRocket?.active();
+    const active = (S.game === 'crash' && C.round) || (S.game === 'trade' && T.pos) || pitActive || rocketActive;
     const go = () => { stopAll(); state.soloOpen = null; S.game = null; show(state.tab || 'lobby'); send({ t: 'lobby' }); };
     if (!active) return go();
-    const text = pitActive ? 'Раунд лишиться відкритим. Якщо не повернетесь, за 3 хвилини його закриють автоматично з поточним виграшем. Вийти?'
+    const text = rocketActive ? 'Ваша ставка лишається в польоті: ракета летить і без вас. Авто-вивід спрацює, якщо він заданий, інакше ставка згорить. Вийти?'
+      : pitActive ? 'Раунд лишиться відкритим. Якщо не повернетесь, за 3 хвилини його закриють автоматично з поточним виграшем. Вийти?'
       : S.game === 'crash'
         ? 'Раунд триває й закінчиться без вас: якщо не встигнете забрати, ставка згорить. Вийти?'
         : 'Позиція лишиться відкритою й може ліквідуватись, поки вас немає. Вийти?';
@@ -113,7 +117,10 @@
     if (confirm(text)) go();
   }
 
-  function resync() { if (S.game) send({ t: 'solo', game: S.game, op: 'state' }); }
+  function resync() {
+    if (S.game === 'rocket') return window.PiramidaRocket?.resync();
+    if (S.game) send({ t: 'solo', game: S.game, op: 'state' });
+  }
 
   $('soloTiles').addEventListener('click', (e) => {
     const g = e.target.closest('[data-solo]')?.dataset.solo;
@@ -131,6 +138,8 @@
       case 'tick': return onTick(m);
       case 'tradeEnd': return onTradeEnd(m);
       case 'pit': return window.PiramidaPit?.onMessage(m);
+      case 'rocketState': case 'rocketRound': case 'rocketFly': case 'rocketBets': case 'rocketMine': case 'rocketCrash':
+        return window.PiramidaRocket?.onMessage(m);
     }
   }
 
@@ -734,7 +743,7 @@
 
   // ---------- refresh ----------
   function refreshButtons() {
-    if (!S.game || isPit(S.game)) return;
+    if (!S.game || isPit(S.game) || S.game === 'rocket') return;
     const bal = S.balance - S.pending;
     if (S.game === 'plinko') {
       const b = $('plGo');
@@ -748,7 +757,7 @@
   }
 
   function refreshAll() {
-    if (!S.game || isPit(S.game)) return;
+    if (!S.game || isPit(S.game) || S.game === 'rocket') return;
     renderFair();
     if (S.game === 'plinko') { renderPlHist(); plDraw(); }
     else if (S.game === 'crash') { renderCrHist(); crLoop(); }
