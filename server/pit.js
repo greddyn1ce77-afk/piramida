@@ -1,4 +1,4 @@
-// Pure math of the table-style solo games: Mines, Dice, Hi-Lo, Рулетка, Keno, Колесо, Tower.
+// Pure math of the table-style solo games: Mines, Dice, Hi-Lo, Рулетка, Keno, Колесо, Tower, Баккара.
 // Everything is derived from the round seed (committed as a hash before the bet).
 // RTP is 97% everywhere except the roulette, which keeps the classic European 36/37 (97.30%).
 //
@@ -235,6 +235,58 @@ const WHEEL_LAYOUTS = Object.fromEntries(Object.keys(WHEEL.RISKS).map((r) => [r,
 const wheelSpin = (seed) => seededRandInt(seed + ':wheel')(WHEEL.N);
 const wheelExpected = (risk) => WHEEL_LAYOUTS[risk].reduce((a, b) => a + b, 0) / WHEEL.N;
 
+
+// ---------------------------------------------------------------- Баккара
+// Classic punto banco with 8 decks (A = 1, 2–9 face value, 10/J/Q/K = 0), classic third-card rules.
+// The paytable is fitted to the house edge of the other games: with the exact 8-deck probabilities
+// (Player 44.62%, Banker 45.86%, Tie 9.52%) these total returns (stake included) give ≈ 97%.
+// A tied hand returns the stake of a Player/Banker bet.
+const BACCARAT = { MULT: { player: 1.96, banker: 1.91, tie: 10.2 }, DECKS: 8 };
+const baccVal = (rank) => (rank >= 10 ? 0 : rank);
+
+// draw() → rank 1..13; returns { player: [ranks], banker: [ranks], pTotal, bTotal, outcome }
+function baccaratPlay(draw) {
+  const total = (h) => h.reduce((a, r) => a + baccVal(r), 0) % 10;
+  const P = [], B = [];
+  P.push(draw()); B.push(draw()); P.push(draw()); B.push(draw());
+  let pt = total(P), bt = total(B);
+  if (pt < 8 && bt < 8) {
+    let p3 = null;
+    if (pt <= 5) { p3 = draw(); P.push(p3); }
+    let bankerDraws;
+    if (p3 === null) bankerDraws = bt <= 5;
+    else {
+      const v = baccVal(p3);
+      bankerDraws = bt <= 2 || (bt === 3 && v !== 8) || (bt === 4 && v >= 2 && v <= 7) || (bt === 5 && v >= 4 && v <= 7) || (bt === 6 && (v === 6 || v === 7));
+    }
+    if (bankerDraws) B.push(draw());
+    pt = total(P); bt = total(B);
+  }
+  return { player: P, banker: B, pTotal: pt, bTotal: bt, outcome: pt > bt ? 'player' : bt > pt ? 'banker' : 'tie' };
+}
+
+// cards are the first 6 of a seeded shuffle of the 8-deck shoe (a rank can come up at most 32 times)
+function baccaratDeal(seed) {
+  const randInt = seededRandInt(seed + ':baccarat');
+  const suit = seededRandInt(seed + ':baccsuit');
+  const shoe = [];
+  for (let d = 0; d < BACCARAT.DECKS * 4; d++) for (let r = 1; r <= 13; r++) shoe.push(r);
+  for (let i = 0; i < 6; i++) {
+    const j = i + randInt(shoe.length - i);
+    [shoe[i], shoe[j]] = [shoe[j], shoe[i]];
+  }
+  let k = 0;
+  const hand = baccaratPlay(() => shoe[k++]);
+  // suits are only decoration: every dealt card gets one from its own stream
+  const dress = (ranks) => ranks.map((rank) => ({ rank, suit: suit(4) }));
+  return { ...hand, player: dress(hand.player), banker: dress(hand.banker), cardsUsed: k };
+}
+// stake multiplier of a settled bet on `side` (0 = lost, 1 = push)
+function baccaratMult(side, outcome) {
+  if (outcome === 'tie') return side === 'tie' ? BACCARAT.MULT.tie : 1;
+  return side === outcome ? BACCARAT.MULT[side] : 0;
+}
+
 module.exports = {
   RTP, MAX_MULT, choose,
   DICE, diceN, diceMult, diceRoll, diceWins,
@@ -244,4 +296,5 @@ module.exports = {
   RED, ROULETTE_TYPES, rouletteSpin, rouletteBets, roulettePayout,
   KENO, KENO_TABLES, kenoProbs, kenoExpected, kenoPicks, kenoDraw,
   WHEEL, WHEEL_LAYOUTS, wheelSpin, wheelExpected,
+  BACCARAT, baccVal, baccaratPlay, baccaratDeal, baccaratMult,
 };

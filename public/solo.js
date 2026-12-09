@@ -5,8 +5,8 @@
   const A = window.PiramidaApp;
   const { $, send, toast, tap, haptic, setBalance, fmt, show, state, tg } = A;
 
-  const TITLES = { plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз', mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower' };
-  const PIT = ['mines', 'dice', 'hilo', 'roulette', 'keno', 'wheel', 'tower']; // drawn by pit.js
+  const TITLES = { plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз', mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower', baccarat: 'Баккара' };
+  const PIT = ['mines', 'dice', 'hilo', 'roulette', 'keno', 'wheel', 'tower', 'baccarat']; // drawn by pit.js
   const isPit = (g) => PIT.includes(g);
   const VIEWS = { plinko: 'soloPlinko', crash: 'soloCrash', trade: 'soloTrade' };
   const BET_INPUT = { plinko: 'plBet', crash: 'crBet', trade: 'trBet' };

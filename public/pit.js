@@ -7,7 +7,7 @@
   const root = $('soloPit');
   const RTP = 0.97;
 
-  const NAMES = { mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower' };
+  const NAMES = { mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower', baccarat: 'Баккара' };
   const P = { game: null, cfg: null, bounds: { min: 10, max: 5000 }, balance: 0, commits: {}, recent: {}, fair: {}, ladders: {}, busyUntil: 0, timers: [], raf: 0 };
 
   const store = {
@@ -906,6 +906,93 @@
     },
     hist: (it) => [it.mult >= 2 ? 'win' : it.mult > 0 ? 'mid' : 'loss', multTxt(it.mult)],
     recent: (m) => ({ mult: m.mult }),
+  };
+
+
+  // ---------------------------------------------------------------- БАККАРА
+  const B = { side: store.get('bc_side', 'player'), dealing: false };
+  const BC_NAMES = { player: 'Гравець', banker: 'Банкір', tie: 'Нічия' };
+  const bcVal = (r) => (r >= 10 ? 0 : r);
+  G.baccarat = {
+    rules: `<li>Дві руки: <b>Гравець</b> і <b>Банкір</b>. Виграє та, чиє число очок ближче до 9 (туз = 1, 2–9 за номіналом, 10 і картинки = 0, остання цифра суми).</li>
+      <li>Ставите на Гравця, Банкіра або Нічию. Якщо руки зійшлися, ставка на Гравця чи Банкіра повертається, а ставка на Нічию виграє.</li>
+      <li>Третю карту роздають за класичними правилами (8 колод): кожна рука з 8 або 9 очками зупиняє роздачу.</li>
+      <li>Виплати: Гравець ×1.96, Банкір ×1.91, Нічия ×10.2 (ставка входить у виплату). Повернення на дистанції ≈ <b>97%</b> для кожної ставки.</li>`,
+    how: 'Шість перших карт — це початок перемішування шухляди з 8 колод за HMAC-SHA256 від ключа з додатком «:baccarat» (масті з «:baccsuit» лише для вигляду). Карти роздаються в порядку Гравець, Банкір, Гравець, Банкір, далі третя карта за правилами. Ключ відкривається одразу після роздачі.',
+    html() {
+      const m = P.cfg.baccarat.mult;
+      return `<div class="stage pit-stage bc-stage" id="bStage">
+          <div class="bc-side"><div class="bc-label">Гравець <b id="bcPT"></b></div><div class="bc-hand" id="bcP"></div></div>
+          <div class="bc-side"><div class="bc-label">Банкір <b id="bcBT"></b></div><div class="bc-hand" id="bcB"></div></div>
+          <div class="bc-res hidden" id="bcRes"></div>
+        </div>
+        <div class="solo-ctl">
+          <div class="opt-title">Ставка на</div>
+          <div class="seg" id="bcSide">
+            <button class="seg-btn" data-act="side" data-v="player">Гравець<small>×${m.player}</small></button>
+            <button class="seg-btn" data-act="side" data-v="tie">Нічия<small>×${m.tie}</small></button>
+            <button class="seg-btn" data-act="side" data-v="banker">Банкір<small>×${m.banker}</small></button>
+          </div>
+          ${betBox()}
+          <button class="btn gold block big" id="bcGo" data-act="go">Роздати</button>
+        </div>`;
+    },
+    init() {
+      if (!BC_NAMES[B.side]) B.side = 'player';
+      B.dealing = false;
+      this.refresh();
+    },
+    act(a, b) {
+      if (B.dealing) return;
+      if (a === 'side') { tap(); B.side = b.dataset.v; store.set('bc_side', B.side); this.refresh(); }
+      else if (a === 'go') {
+        if (busy() || !checkBet()) return;
+        tap(); lock(); sendOp('bet', { bet: betVal(), side: B.side }); this.refresh();
+      }
+    },
+    refresh() {
+      if (!el('bcGo')) return;
+      document.querySelectorAll('#bcSide .seg-btn').forEach((x) => { x.classList.toggle('active', x.dataset.v === B.side); x.disabled = B.dealing; });
+      const go = el('bcGo');
+      go.textContent = `Роздати · ${fmt(betVal())}`;
+      go.disabled = B.dealing || busy() || !betOk() || betVal() > P.balance;
+    },
+    onMessage(m) {
+      unlock();
+      B.dealing = true;
+      shown(m.balance - m.payout);
+      el('bcRes').classList.add('hidden');
+      el('bcP').innerHTML = ''; el('bcB').innerHTML = '';
+      el('bcPT').textContent = ''; el('bcBT').textContent = '';
+      // dealing order: P, B, P, B, then the third cards
+      const order = [['P', 0], ['B', 0], ['P', 1], ['B', 1], ['P', 2], ['B', 2]]
+        .filter(([w, i]) => (w === 'P' ? m.player : m.banker)[i]);
+      const hands = { P: [], B: [] };
+      order.forEach(([w, i], n) => later(() => {
+        const card = (w === 'P' ? m.player : m.banker)[i];
+        hands[w].push(card);
+        el(w === 'P' ? 'bcP' : 'bcB').insertAdjacentHTML('beforeend', cardHtml(card, 'bc flip'));
+        el(w === 'P' ? 'bcPT' : 'bcBT').textContent = hands[w].reduce((a, c) => a + bcVal(c.rank), 0) % 10;
+        tap();
+        if (n === order.length - 1) later(() => this.done(m), 650);
+      }, 480 * (n + 1)));
+    },
+    done(m) {
+      B.dealing = false;
+      shown(m.balance);
+      const win = m.mult > 1, push = m.mult === 1;
+      const res = el('bcRes');
+      res.className = 'bc-res ' + m.outcome;
+      res.textContent = BC_NAMES[m.outcome];
+      el('bStage').dataset.win = m.outcome;
+      pop('bStage', push ? 'Ставку повернено' : win ? `+${fmt(m.payout - m.bet)}` : `−${fmt(m.bet)}`, win || push);
+      if (win) haptic('success'); else tap();
+      P.fair.baccarat = { seed: m.seed, hash: m.hash }; P.commits.baccarat = m.nextHash;
+      pushRecent('baccarat', this.recent(m));
+      this.refresh(); renderHist(); renderFair();
+    },
+    hist: (it) => ['bc-' + it.outcome, { player: 'Г', banker: 'Б', tie: 'Н' }[it.outcome]],
+    recent: (m) => ({ outcome: m.outcome, side: m.side, win: m.mult > 1 }),
   };
 
   // =====================================================================

@@ -351,3 +351,84 @@ test('hub: chips are conserved across random games (fuzz)', () => {
 });
 
 function round2(x) { return Math.round(x * 100) / 100; }
+
+// ------------------------------------------------------------------ baccarat
+
+// exact probabilities over the 8-deck shoe: replay the rules on every possible sequence of draws
+function baccaratExact() {
+  const counts = new Array(14).fill(32);   // ranks 1..13
+  const total = 416;
+  const res = { player: 0, banker: 0, tie: 0 };
+  const NEED = Symbol('need');
+  function explore(prefix, prob, left, n) {
+    let k = 0;
+    let out;
+    try {
+      out = pit.baccaratPlay(() => { if (k >= prefix.length) throw NEED; return prefix[k++]; });
+    } catch (e) { if (e !== NEED) throw e; out = null; }
+    if (out) { res[out.outcome] += prob; return; }
+    for (let r = 1; r <= 13; r++) {
+      if (!left[r]) continue;
+      const p = left[r] / n;
+      left[r]--;
+      explore([...prefix, r], prob * p, left, n - 1);
+      left[r]++;
+    }
+  }
+  explore([], 1, counts, total);
+  return res;
+}
+
+test('baccarat: exact 8-deck probabilities match the known ones and the paytable returns ≈ 97%', () => {
+  const p = baccaratExact();
+  assert.ok(Math.abs(p.player + p.banker + p.tie - 1) < 1e-9);
+  assert.ok(Math.abs(p.player - 0.446247) < 2e-5, `player ${p.player}`);
+  assert.ok(Math.abs(p.banker - 0.458597) < 2e-5, `banker ${p.banker}`);
+  assert.ok(Math.abs(p.tie - 0.095156) < 2e-5, `tie ${p.tie}`);
+  const M = pit.BACCARAT.MULT;
+  const rtp = (side) => ['player', 'banker', 'tie'].reduce((a, o) => a + p[o] * pit.baccaratMult(side, o), 0);
+  for (const side of ['player', 'banker', 'tie']) assert.ok(Math.abs(rtp(side) - 0.97) < 0.0015, `${side}: ${rtp(side)}`);
+  assert.ok(M.tie > M.player && M.player > M.banker);
+});
+
+test('baccarat: third-card rules and naturals', () => {
+  const play = (...ranks) => { let i = 0; return pit.baccaratPlay(() => ranks[i++]); };
+  // order of draws: P1, B1, P2, B2, [P3], [B3]
+  let h = play(4, 5, 4, 4);                       // player 8, banker 9 → naturals, nobody draws
+  assert.strictEqual(h.player.length + h.banker.length, 4);
+  assert.strictEqual(h.outcome, 'banker');
+  h = play(2, 3, 2, 3);                           // player 4, banker 6: player draws
+  assert.strictEqual(h.player.length, 3);
+  h = play(5, 1, 1, 2, 8);                        // player 6 stands; banker 3 draws (≤5) → 3 cards
+  assert.strictEqual(h.player.length, 2);
+  assert.strictEqual(h.banker.length, 3);
+  h = play(1, 3, 2, 10, 8);                       // banker 3 vs player third card 8 → banker stands
+  assert.strictEqual(h.banker.length, 2);
+  h = play(1, 4, 2, 10, 3);                       // player 3 draws a 3; banker 4 draws on 2–7
+  assert.strictEqual(h.banker.length, 3);
+  assert.strictEqual(pit.baccVal(13), 0);
+  assert.strictEqual(pit.baccVal(1), 1);
+});
+
+test('baccarat: hub round is committed, deterministic and settles all three bets', () => {
+  const { hub, wallet, clock } = makeHub(1e9);
+  const commit = hub.snapshot('u1').commits.baccarat;
+  const m = hub.baccaratBet('u1', { bet: 100, side: 'banker' });
+  assert.strictEqual(seedHash(m.seed), commit);
+  const d = pit.baccaratDeal(m.seed);
+  assert.deepStrictEqual(m.player, d.player);
+  assert.strictEqual(m.outcome, d.outcome);
+  if (m.outcome === 'banker') assert.ok(m.payout === 191 || m.payout === 190 || m.payout === 191);
+  else if (m.outcome === 'tie') assert.strictEqual(m.payout, 100);
+  else assert.strictEqual(m.payout, 0);
+  clock.t += 200;
+  assert.throws(() => hub.baccaratBet('u1', { bet: 100, side: 'x' }), /Оберіть/);
+  // long run: every side returns ≈ 97%
+  for (const side of ['player', 'banker', 'tie']) {
+    const start = wallet.balance('u1');
+    const n = 30000;
+    for (let i = 0; i < n; i++) { clock.t += 200; hub.baccaratBet('u1', { bet: 100, side }); }
+    const rtp = 1 + (wallet.balance('u1') - start) / (n * 100);
+    assert.ok(Math.abs(rtp - 0.97) < (side === 'tie' ? 0.1 : 0.04), `${side} ${rtp}`);
+  }
+});
