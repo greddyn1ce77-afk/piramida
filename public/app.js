@@ -5,7 +5,7 @@
   const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
   const RANK = { J: 'В', Q: 'Д', K: 'К', A: 'Т' };
   const JOKER = '7C';
-  const CLIENT_VERSION = 10;
+  const CLIENT_VERSION = 11;
 
   const state = { user: null, devMode: false, screen: 'loader', tab: 'lobby', game: (() => { try { return localStorage.getItem('piramida_game') || 'seka'; } catch { return 'seka'; } })(), lobby: null, table: null, history: null, clockOffset: 0, prevHandKey: null, raiseOpen: false };
   const startQ = new URLSearchParams(location.search);
@@ -337,8 +337,8 @@
   }
 
   const SOLO_NAMES = { plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз', mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower', baccarat: 'Баккара', slots: 'Слоти' };
-  const GAME_NAMES = { seka: 'Сєка', ochko: '21', durak: 'Дурак', blackjack: 'Блекджек', poker: 'Покер' };
-  const GAME_META = { poker: 'Техаський холдем · до 6 гравців', blackjack: 'Проти дилера · до 5 гравців', seka: '3 карти · до 6 гравців', ochko: 'Очко з банкіром · до 6 гравців', durak: 'Підкидний і перевідний · до 6 гравців' };
+  const GAME_NAMES = { seka: 'Сєка', ochko: '21', durak: 'Дурак', bura: 'Бура', blackjack: 'Блекджек', poker: 'Покер' };
+  const GAME_META = { poker: 'Техаський холдем · до 6 гравців', blackjack: 'Проти дилера · до 5 гравців', seka: '3 карти · до 6 гравців', ochko: 'Очко з банкіром · до 6 гравців', durak: 'Підкидний і перевідний · до 6 гравців', bura: 'Класична 1×1 · до 31 очка' };
   function setGame(g) {
     state.game = GAME_NAMES[g] ? g : 'seka';
     try { localStorage.setItem('piramida_game', state.game); } catch { /* ignore */ }
@@ -350,6 +350,7 @@
     const g = state.game;
     $('hero').classList.toggle('g-ochko', g === 'ochko');
     $('hero').classList.toggle('g-durak', g === 'durak');
+    $('hero').classList.toggle('g-bura', g === 'bura');
     $('hero').classList.toggle('g-blackjack', g === 'blackjack');
     $('hero').classList.toggle('g-poker', g === 'poker');
     $('heroTitle').textContent = GAME_NAMES[g];
@@ -507,12 +508,14 @@
 
   function renderTableCore() {
     const t = state.table;
-    $('table').dataset.game = t.game || 'seka';
-    $('me').classList.toggle('d-hand', t.game === 'durak');
+    $('table').dataset.game = t.game === 'bura' ? 'durak' : t.game || 'seka'; // Бура shares the «Дурак» layout and styles
+    $('me').classList.toggle('d-hand', t.game === 'durak' || t.game === 'bura');
+    $('me').classList.toggle('b-hand', t.game === 'bura');
     if (t.game === 'poker') return renderPoker();
     if (t.game === 'blackjack') return renderBlackjack();
     if (t.game === 'ochko') return renderOchko();
     if (t.game === 'durak') return renderDurak();
+    if (t.game === 'bura') return renderBura();
     $('potLabel').textContent = 'Банк';
     const h = t.hand;
     const me = t.meId;
@@ -1266,6 +1269,7 @@
     const lg = h?.legal;
     const box = $('actionsDurak');
     box.classList.remove('hidden');
+    $('dAttack').textContent = 'Ходити';
     box.classList.toggle('waiting', !lg);
     const att = !!lg && lg.role !== 'defend';
     const show = {
@@ -1280,6 +1284,155 @@
 
     if (t.phase === 'result' && result) renderDurakResult(result, h);
     else $('result').classList.add('hidden');
+  }
+
+
+  // ---------- «Бура» table (layout shared with «Дурак») ----------
+  const BURA_ORDER = ['6', '7', '8', '9', 'J', 'Q', 'K', '10', 'A'];
+  const buraVal = (c, trump) => BURA_ORDER.indexOf(c.slice(0, -1)) + (c.slice(-1) === trump ? 20 : 0);
+  const cardsWord = (n) => (n === 1 ? 'карту' : n < 5 ? 'карти' : 'карт');
+
+  function renderBura() {
+    const t = state.table;
+    const h = t.hand;
+    const me = t.meId;
+    const hp = new Map((h?.players || []).map((p) => [p.id, p]));
+    const result = t.result || null;
+    const rowMap = new Map((result?.rows || []).map((x) => [x.id, x]));
+    const mp = hp.get(me);
+    const lg = h?.legal;
+
+    const felt = $('felt');
+    felt.querySelectorAll('.seat').forEach((el) => el.remove());
+    const opp = t.seats.find((s) => s.id !== me);
+    if (opp) {
+      const p = hp.get(opp.id);
+      const row = rowMap.get(opp.id);
+      const el = document.createElement('div');
+      const isTurn = !!h && !result && h.turnId === opp.id;
+      el.dataset.id = opp.id;
+      el.className = `seat ${opp.isBot ? 'bot' : ''} ${isTurn ? 'turn' : ''} ${row?.delta > 0 ? 'winner' : ''}`;
+      el.style.left = '50%';
+      el.style.top = '14%';
+      let tag = '';
+      if (result && row) tag = `${row.pts} оч. ${signed(row.delta)}`;
+      else if (p && h.leaderId === opp.id) tag = 'Веде';
+      el.innerHTML = `
+        <div class="ava">${esc((opp.name || '?').replace('Бот ', '')[0])}<div class="ring"></div></div>
+        ${p ? `<div class="dcount">${p.count}</div><div class="btricks">${p.tricks} вз.</div>` : ''}
+        <div class="nm">${esc(opp.name)}</div>
+        <div class="st">${fmt(p ? p.stack : opp.stack)}</div>
+        <div class="cards">${p && p.count ? cardHTML(null, 'sm') : ''}</div>
+        ${tag ? `<div class="tag">${esc(tag)}</div>` : ''}`;
+      felt.appendChild(el);
+    }
+
+    // the trick on the table: the lead being answered, or the one that has just been taken
+    let pairs = '';
+    if (h && !result) {
+      if (h.trick) {
+        pairs = h.trick.lead.map((c) => `<div class="d-pair">${cardHTML(c)}</div>`).join('');
+      } else if (h.last) {
+        const L = h.last;
+        pairs = L.lead.map((c, i) => `<div class="d-pair ${L.winnerId === L.leadId ? 'won' : ''}">${cardHTML(c)}${
+          L.resp ? cardHTML(L.resp[i], 'top') : i < L.respCount ? cardHTML(null, 'top') : ''}</div>`).join('');
+      }
+    } else if (h && result && h.last) {
+      const L = h.last;
+      pairs = L.lead.map((c, i) => `<div class="d-pair">${cardHTML(c)}${L.resp ? cardHTML(L.resp[i], 'top') : ''}</div>`).join('');
+    }
+    $('dTable').innerHTML = pairs;
+    if (h) {
+      const red = h.trump === 'H' || h.trump === 'D' ? 'red' : '';
+      $('dDeck').innerHTML = `Козир <b class="${red}">${SUIT[h.trump]}</b> · ${h.deckCount ? `колода ${h.deckCount}` : 'колоди немає'}`;
+    } else $('dDeck').innerHTML = '';
+
+    // centre status
+    let status = '';
+    if (t.phase === 'waiting') status = t.seats.length < 2 ? 'Чекаємо гравця…' : 'Чекаємо…';
+    else if (t.phase === 'countdown') status = 'Роздача…';
+    else if (t.phase === 'playing' && h) {
+      const turnSeat = t.seats.find((x) => x.id === h.turnId);
+      if (lg) {
+        status = lg.role === 'lead'
+          ? 'Ваш хід<div class="round-info">Оберіть 1–3 карти однієї масті</div>'
+          : `Ваша відповідь<div class="round-info">Побийте або киньте ${lg.need} ${cardsWord(lg.need)} закрито</div>`;
+      } else status = turnSeat ? `Хід: ${esc(turnSeat.name)}` : '';
+      if (h.last && !h.trick) {
+        const L = h.last;
+        const mine = L.winnerId === me;
+        status += `<div class="bura-note">${mine ? 'Взятка ваша' : 'Взятка суперника'}${L.pts != null ? ` · +${L.pts}` : ''}${!L.beat && L.leadId === me && !L.resp ? ' · карти закриті' : ''}</div>`;
+      }
+    } else if (t.phase === 'result' && result) {
+      const row = rowMap.get(me);
+      status = !row ? 'Партію завершено' : result.type === 'draw' ? 'Нічия' : row.delta > 0 ? `Ви виграли ${fmt(row.delta)}` : `Ви програли ${fmt(-row.delta)}`;
+    }
+    $('status').innerHTML = status;
+
+    // me
+    const mySeat = t.seats.find((x) => x.id === me);
+    $('meName').textContent = (state.user?.name || '') + (mp && h.leaderId === me && !result ? ' · веде' : '');
+    $('meStack').textContent = `Фішки за столом: ${fmt(mp ? mp.stack : mySeat?.stack || 0)}${mp && mp.pts != null ? ` · ваші очки: ${mp.pts}/31` : ''}`;
+    $('me').classList.remove('folded');
+    const hand = mp?.cards || [];
+    state.dsel = state.dsel.filter((c) => hand.includes(c));
+    if (!lg) state.dsel = [];
+    const sorted = [...hand].sort((a, b) => buraVal(a, h?.trump) - buraVal(b, h?.trump));
+    $('meCards').innerHTML = sorted.map((c) => cardHTML(c, state.dsel.includes(c) ? 'sel' : '').replace('<div class="card', `<div data-c="${c}" class="card`)).join('');
+    $('meScore').classList.add('hidden');
+    $('tableTitle').textContent = `Бура · ${t.private ? 'приватний' : t.name.split(' · ')[0]}`;
+    $('invite').classList.toggle('hidden', !t.private);
+    if (t.private) $('tableCode').textContent = t.code;
+    $('addBotBtn').disabled = t.seats.length >= 2;
+
+    // one button: lead or answer
+    const box = $('actionsDurak');
+    box.classList.remove('hidden');
+    box.classList.toggle('waiting', !lg);
+    for (const id of ['dTake', 'dDone', 'dTransfer']) $(id).classList.add('off');
+    $('dAttack').classList.remove('off');
+    $('dAttack').textContent = lg?.role === 'respond' ? 'Відповісти' : 'Ходити';
+    box.style.gridTemplateColumns = '1fr';
+    if (lg && newBuraTurn(h)) haptic('warning');
+
+    if (t.phase === 'result' && result) renderBuraResult(result, h);
+    else $('result').classList.add('hidden');
+  }
+
+  let lastBTurn = null;
+  function newBuraTurn(h) {
+    const key = `${h.seedHash}:${h.turnId}:${h.deckCount}:${h.trick ? 1 : 0}`;
+    const fresh = key !== lastBTurn;
+    lastBTurn = key;
+    return fresh;
+  }
+
+  let lastBResultKey = null;
+  function renderBuraResult(r, h) {
+    const key = 'b' + r.seed;
+    if (key === lastBResultKey && !$('result').classList.contains('hidden')) return;
+    const first = key !== lastBResultKey;
+    lastBResultKey = key;
+    const me = state.table.meId;
+    const mine = r.rows.find((x) => x.id === me);
+    const combo = r.type === 'combo' ? `«${r.combo}»! ` : '';
+    let title;
+    if (r.type === 'draw') title = 'Нічия, ставки повернуто';
+    else if (!mine) title = `${combo}Виграє ${esc(nameOf(r.winnerId))}`;
+    else if (mine.delta > 0) title = `${combo}Ви виграли ${fmt(mine.delta)}!`;
+    else title = `${combo}Ви програли ${fmt(-mine.delta)}`;
+    $('resultTitle').innerHTML = title;
+    $('resultHands').innerHTML = [...r.rows].sort((a, b) => b.pts - a.pts).map((x) => `
+      <div class="rhand ${x.delta > 0 ? 'win' : ''}">
+        <div class="who">${esc(nameOf(x.id))}<small>${x.pts} оч. · ${x.tricks} вз.</small></div>
+        <div class="cards">${x.cards.map((c) => cardHTML(c)).join('')}</div>
+        <div class="pts"><span class="d ${x.delta > 0 ? 'plus' : x.delta < 0 ? 'minus' : ''}">${signed(x.delta)}</span></div>
+      </div>`).join('');
+    $('sheetJoin').classList.add('hidden');
+    $('fairHash').textContent = h?.seedHash || '—';
+    $('fairSeed').textContent = r.seed || '—';
+    $('result').classList.remove('hidden');
+    if (first) haptic(mine && mine.delta > 0 ? 'success' : mine && mine.delta < 0 ? 'error' : 'warning');
   }
 
   const dVal = (c, trump) => ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'].indexOf(c.slice(0, -1)) + (c.slice(-1) === trump ? 20 : 0);
@@ -1299,10 +1452,20 @@
   $('meCards').addEventListener('click', (e) => {
     const t = state.table;
     const el = e.target.closest('.card[data-c]');
-    if (!el || t?.game !== 'durak' || !t.hand?.legal || Date.now() - dragEnd < 400) return;
+    if (!el || (t?.game !== 'durak' && t?.game !== 'bura') || !t.hand?.legal || Date.now() - dragEnd < 400) return;
     const c = el.dataset.c;
     const role = t.hand.legal.role;
     tap();
+    if (t.game === 'bura') {
+      const lg = t.hand.legal;
+      const suit = (x) => x.slice(-1);
+      if (state.dsel.includes(c)) state.dsel = state.dsel.filter((x) => x !== c);
+      else if (lg.role === 'lead') {
+        // a lead is one suit, up to three cards: a card of another suit starts a new selection
+        state.dsel = state.dsel.length && suit(state.dsel[0]) !== suit(c) ? [c] : [...state.dsel, c].slice(-lg.max);
+      } else state.dsel = [...state.dsel, c].slice(-lg.need);
+      return dUpdateSel();
+    }
     if (role === 'defend') state.dsel = state.dsel[0] === c ? [] : [c];
     else state.dsel = state.dsel.includes(c) ? state.dsel.filter((x) => x !== c) : [...state.dsel, c];
     dUpdateSel();
@@ -1395,6 +1558,14 @@
 
   $('dAttack').addEventListener('click', () => {
     if (!state.dsel.length) return toast('Оберіть карти, якими ходите');
+    const bl = state.table?.game === 'bura' ? state.table.hand?.legal : null;
+    if (bl) {
+      if (bl.role === 'respond' && state.dsel.length !== bl.need) return toast(`Потрібно ${bl.need} ${bl.need === 1 ? 'карту' : 'карти'}`);
+      tap();
+      send({ t: 'act', type: bl.role, cards: state.dsel });
+      state.dsel = [];
+      return;
+    }
     tap();
     send({ t: 'act', type: 'attack', cards: state.dsel });
     state.dsel = [];
@@ -1575,7 +1746,7 @@
     if (state.screen === 'solo') return window.PiramidaSolo?.leave();
     const h = state.table?.hand;
     const ochko = state.table?.game === 'ochko';
-    const durak = state.table?.game === 'durak';
+    const durak = state.table?.game === 'durak' || state.table?.game === 'bura';
     const bj = state.table?.game === 'blackjack';
     const pk = state.table?.game === 'poker';
     const inHand = pk
@@ -1775,7 +1946,7 @@
     if (!t?.private) return;
     tap();
     const link = t.inviteLink || `${location.origin}/?table=${t.code}`;
-    const text = `Сідай за мій стіл у «Піраміді» — граємо в ${t.game === 'ochko' ? '21' : t.game === 'durak' ? 'дурака' : 'сєку'}! Код: ${t.code}`;
+    const text = `Сідай за мій стіл у «Піраміді» — граємо в ${t.game === 'ochko' ? '21' : t.game === 'durak' ? 'дурака' : t.game === 'bura' ? 'буру' : 'сєку'}! Код: ${t.code}`;
     if (tg?.openTelegramLink && t.inviteLink) {
       tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`);
       return;

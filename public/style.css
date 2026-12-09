@@ -717,3 +717,14 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
 .pay-table th { color: var(--muted); font-weight: 600; padding: 2px; }
 .pay-table td { padding: 4px 2px; border-top: 1px solid var(--line); color: var(--gold); font-weight: 700; }
 .pay-table td:first-child { font-size: 18px; }
+
+/* ---------- «Бура» (the table reuses the «Дурак» layout via data-game=durak) ---------- */
+.art-bura { display: none; }
+.hero-card.g-bura .art-seka, .hero-card.g-bura .art-ochko, .hero-card.g-bura .art-durak, .hero-card.g-bura .art-blackjack, .hero-card.g-bura .art-poker { display: none; }
+.hero-card.g-bura .art-bura { display: inline; }
+.d-pair.won .card:first-child { box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(var(--gold-rgb), .5); }
+.d-pair.lost { opacity: .75; }
+.bura-note { margin-top: 4px; font-size: 11px; color: var(--muted); }
+.seat .btricks { position: absolute; left: 2px; top: 22px; padding: 1px 6px; border-radius: 10px; background: #000; border: 1px solid var(--gold-line);
+  font-size: 11px; font-weight: 700; color: var(--muted); }
+#table[data-game=durak] .me.b-hand .me-cards .card { margin: 0 4px 4px; --card-w: 60px; }

@@ -88,6 +88,11 @@
             <g transform="translate(128 50) rotate(10)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
             <circle cx="150" cy="22" r="14" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="5 4"/>
           </g>
+          <g class="art-bura">
+            <g transform="translate(62 66) rotate(-16)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+            <g transform="translate(112 46) rotate(2)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">10</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+            <g transform="translate(168 54) rotate(18)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">K</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text><text x="72" y="24" class="ha-star">31</text></g>
+          </g>
           <g class="art-durak">
             <g transform="translate(66 62) rotate(-14)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">9</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
             <g transform="translate(104 78) rotate(8)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">J</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
@@ -122,6 +127,14 @@
           <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
             <g transform="translate(26 38) rotate(-14)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">9</text><text x="27" y="56" class="ta-big">♥</text></g>
             <g transform="translate(60 44) rotate(8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">J</text><text x="27" y="56" class="ta-big">♥</text></g>
+          </svg>
+        </button>
+        <button class="tile game" data-game="bura">
+          <span class="tile-title">Бура</span>
+          <span class="tile-sub">До 31 очка</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g transform="translate(26 38) rotate(-14)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♠</text></g>
+            <g transform="translate(60 44) rotate(8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">10</text><text x="27" y="56" class="ta-big">♠</text></g>
           </svg>
         </button>
         <button class="tile game" data-game="blackjack">
@@ -343,6 +356,18 @@
           <li>Після раунду всі добирають до 6. Хто лишився без карт, коли колода порожня, виходить з гри. Останній із картами — <b>дурак</b>.</li>
           <li>Ставка: усі вносять анте. Дурак програє своє анте, решта повертає своє й ділить анте дурака порівну. Нічия — усім повертаються ставки.</li>
           <li>Підказок про те, якою картою можна ходити, у грі немає. Неправильний хід просто не прийметься.</li>
+        </ul>
+      </details>
+      <details class="panel">
+        <summary>Правила «Бури»</summary>
+        <ul>
+          <li>Грають двоє, колода 36 карт, по 3 карти кожному. Нижня карта колоди показує козир. Сила карт у масті: 6, 7, 8, 9, валет, дама, король, 10, туз.</li>
+          <li>Очки: туз 11, десятка 10, король 4, дама 3, валет 2, решта карт 0. Перемагає той, хто першим набере <b>31 очко</b> у взятках.</li>
+          <li>Ведучий ходить 1–3 картами <b>однієї масті</b>. Інший відповідає <b>таким самим числом карт</b>. Щоб забрати взятку, кожну карту ведучого треба побити окремою картою: старшою тієї ж масті або будь-яким козирем (проти не козирів).</li>
+          <li>Не можете чи не хочете бити — киньте будь-які карти <b>рубашкою вгору</b>. Взятку тоді бере ведучий, а суперник не бачить, що ви кинули. Очки всіх карт взятки йдуть тому, хто її забрав.</li>
+          <li>Переможець взятки добирає карти першим і ходить далі. Свої очки ви бачите, очки суперника ні.</li>
+          <li><b>Комбінації</b> в початковій роздачі: <b>Москва</b> (три тузи), <b>Бура</b> (три козирі), <b>Молодка</b> (три карти однієї не козирної масті). Старша комбінація одразу виграє партію. Якщо в обох однакові, виграє більша сума очок на руках, а при повній рівності грають далі.</li>
+          <li>Ставка: обидва вносять анте, переможець забирає весь банк. Комісії немає.</li>
         </ul>
       </details>
       <details class="panel">
@@ -669,6 +694,7 @@
           <button class="seg-btn active" data-game="seka">Сєка</button>
           <button class="seg-btn" data-game="ochko">21</button>
           <button class="seg-btn" data-game="durak">Дурак</button>
+          <button class="seg-btn" data-game="bura">Бура</button>
           <button class="seg-btn" data-game="blackjack">Блекджек</button>
           <button class="seg-btn" data-game="poker">Покер</button>
         </div>

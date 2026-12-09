@@ -10,6 +10,7 @@ const { Wallet } = require('./wallet');
 const { Table } = require('./table');
 const { OchkoTable } = require('./ochko-table');
 const { DurakTable } = require('./durak-table');
+const { BuraTable } = require('./bura-table');
 const { BlackjackTable } = require('./blackjack-table');
 const { PokerTable } = require('./poker-table');
 const { SoloHub, GAMES: SOLO_GAMES, PIT_GAMES } = require('./solo');
@@ -21,7 +22,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const APP_SHORT_NAME = process.env.APP_SHORT_NAME || ''; // set if the Mini App was created via /newapp
 let botUsername = process.env.BOT_USERNAME || '';
 
-const MIN_CLIENT_VERSION = 10;
+const MIN_CLIENT_VERSION = 11;
 const PRIVATE_ANTES = [10, 50, 200];
 const MAX_PRIVATE_TABLES = 300;
 const PRIVATE_EMPTY_TTL_MS = 10 * 60 * 1000;
@@ -47,6 +48,9 @@ const TABLE_DEFS = [
   { id: 'bj10', game: 'blackjack', name: 'Новачки', ante: 10 },
   { id: 'bj50', game: 'blackjack', name: 'Середній', ante: 50 },
   { id: 'bj200', game: 'blackjack', name: 'Хайролери', ante: 200 },
+  { id: 'bura10', game: 'bura', name: 'Новачки', ante: 10 },
+  { id: 'bura50', game: 'bura', name: 'Середній', ante: 50 },
+  { id: 'bura200', game: 'bura', name: 'Хайролери', ante: 200 },
   { id: 'durak10', game: 'durak', mode: 'podkidnoy', name: 'Новачки · підкидний', ante: 10 },
   { id: 'durak50', game: 'durak', mode: 'podkidnoy', name: 'Середній · підкидний', ante: 50 },
   { id: 'durak200', game: 'durak', mode: 'podkidnoy', name: 'Хайролери · підкидний', ante: 200 },
@@ -54,7 +58,7 @@ const TABLE_DEFS = [
   { id: 'durakp50', game: 'durak', mode: 'perevodnoy', name: 'Середній · перевідний', ante: 50 },
   { id: 'durakp200', game: 'durak', mode: 'perevodnoy', name: 'Хайролери · перевідний', ante: 200 },
 ];
-const GAMES = { seka: Table, ochko: OchkoTable, durak: DurakTable, blackjack: BlackjackTable, poker: PokerTable };
+const GAMES = { seka: Table, ochko: OchkoTable, durak: DurakTable, bura: BuraTable, blackjack: BlackjackTable, poker: PokerTable };
 
 const tables = new Map(
   TABLE_DEFS.map((d) => [d.id, new GAMES[d.game]({ ...d, wallet, onChange: broadcastTable, onChat: broadcastChat,
