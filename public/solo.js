@@ -11,8 +11,8 @@
   const VIEWS = { plinko: 'soloPlinko', crash: 'soloCrash', trade: 'soloTrade', rocket: 'soloRocket' };
   const BET_INPUT = { plinko: 'plBet', crash: 'crBet', trade: 'trBet' };
   const RATE = 0.00012;   // crash growth per ms (same as server/crash.js)
-  const STEP = 0.002;     // price step per tick (same as server/trade.js)
-  const TICK_MS = 200;    // server tick period of «Вгору/Вниз»
+  const STEP = 0.001;     // price step per tick (same as server/trade.js)
+  const TICK_MS = 100;    // server tick period of «Вгору/Вниз»
 
   const S = { game: null, bounds: { min: 10, max: 5000 }, balance: 0, pending: 0, commits: {}, recent: { plinko: [], crash: [], trade: [] }, tables: null, fair: {} };
 
@@ -165,7 +165,7 @@
   const HOW = {
     plinko: 'Кожен рух кулі (вліво чи вправо) береться з HMAC-SHA256 від ключа з додатком «:plinko» (по одному біту на ряд). Ключ відкривається одразу після кидка.',
     crash: 'Момент вибуху виводиться з HMAC-SHA256(ключ, «crash»): 53 біти дають число u від 0 до 1, вибух = 0.97 / (1 − u), округлено вниз до 0.01 (від 1.00 до 1000).',
-    trade: 'Ціна входу й кожен крок ціни (±0.2%) беруться з HMAC-SHA256 від ключа з додатками «:price», «:future» і «:past». Ключ відкривається після закриття позиції.',
+    trade: 'Ціна входу й кожен крок ціни (±0.1%) беруться з HMAC-SHA256 від ключа з додатками «:price», «:future» і «:past». Ключ відкривається після закриття позиції.',
   };
   function renderFair() {
     const g = S.game;

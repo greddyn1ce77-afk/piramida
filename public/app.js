@@ -456,6 +456,7 @@
       <div class="stat"><div class="v">${st.rate}</div><div class="k">Відсоток перемог</div></div>
       <div class="stat"><div class="v">${st.best}</div><div class="k">Найбільший виграш</div></div>`;
     renderBonus($('profBonusBtn'), $('profBonusNote'));
+    renderChat();
   }
   $('profBonusBtn').addEventListener('click', () => { tap(); send({ t: 'bonus' }); });
 
@@ -955,9 +956,9 @@
   const PK_POS = {
     1: [[50, 13]],
     2: [[20, 20], [80, 20]],
-    3: [[13, 42], [50, 11], [87, 42]],
+    3: [[13, 42], [50, 13], [87, 42]],
     4: [[13, 46], [30, 13], [70, 13], [87, 46]],
-    5: [[12, 52], [17, 16], [50, 7], [83, 16], [88, 52]],
+    5: [[12, 54], [17, 20], [50, 14], [83, 20], [88, 54]],
   };
   const STREET_RU = { preflop: 'Префлоп', flop: 'Флоп', turn: 'Тьорн', river: 'Рівер' };
   state.pkPrevBoard = 0;
@@ -1831,7 +1832,7 @@
     const me = state.table?.meId;
     const list = $('chatList');
     const stick = list.scrollTop + list.clientHeight >= list.scrollHeight - 30;
-    if (state.chatOff) list.innerHTML = '<div class="empty">Чат вимкнено. Повідомлень не видно, а ви нічого не надсилаєте.</div>';
+    if (state.chatOff) list.innerHTML = '<div class="empty">Чат вимкнено. Повідомлень не видно, а ви нічого не надсилаєте. Увімкнути його можна в профілі.</div>';
     else if (!state.chat.length) list.innerHTML = '<div class="empty">Поки тихо. Напишіть першим.</div>';
     else {
       list.innerHTML = state.chat.map((m) => {

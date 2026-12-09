@@ -13,11 +13,11 @@
 const { seededRandInt } = require('./engine');
 
 const RTP = 0.97;
-const STEP = 0.002;                    // 0.2% of the entry price per tick
+const STEP = 0.001;                    // 0.1% of the entry price per tick
 const LEVERAGES = [2, 5, 10, 25, 50, 100];
-const TICK_MS = 200;
-const MAX_TICKS = 900;                 // 3 minutes, then the position is closed at the current value
-const HIST_TICKS = 80;                 // how much of the past the chart shows at entry
+const TICK_MS = 100;
+const MAX_TICKS = 1800;                // 3 minutes, then the position is closed at the current value
+const HIST_TICKS = 160;                // how much of the past the chart shows at entry
 const MIN_TP = 1.05, MAX_TP = 500;
 
 function liqTicks(lev) {

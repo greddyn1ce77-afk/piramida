@@ -742,3 +742,7 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
 .rk-s { min-width: 96px; text-align: right; }
 .rk-win { color: var(--green); }
 .rk-loss { color: #ec7a70; }
+
+.pref-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0; padding: 12px 14px;
+  border: 1px solid var(--gold-line); border-radius: 16px; background: rgba(255, 255, 255, .02); }
+.pref-row b { font-size: 14px; }
