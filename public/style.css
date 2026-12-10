@@ -851,3 +851,6 @@ input[type=range] { width: 100%; accent-color: var(--gold); }
 .case-win { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .case-win b .chip { width: 24px; height: 24px; }
 #friends .h-section, #case .h-section { font-size: 21px; margin: 20px 0 10px; }
+
+canvas.tile-motion { aspect-ratio: 240 / 144; height: auto; pointer-events: none; }
+.solo-grid .tile canvas.tile-motion { width: 100%; left: 0; right: 0; bottom: 0; }

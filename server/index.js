@@ -279,7 +279,8 @@ const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8')
   .replace('src="solo.js"', `src="solo.js?v=${BUILD}"`)
   .replace('src="pit.js"', `src="pit.js?v=${BUILD}"`)
   .replace('src="rocket.js"', `src="rocket.js?v=${BUILD}"`)
-  .replace('src="meta.js"', `src="meta.js?v=${BUILD}"`);
+  .replace('src="meta.js"', `src="meta.js?v=${BUILD}"`)
+  .replace('src="piramida-motion.js"', `src="piramida-motion.js?v=${BUILD}"`);
 const sendIndex = (_req, res) => {
   res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.type('html').send(indexHtml);

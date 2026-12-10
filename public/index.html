@@ -101,109 +101,67 @@
         <button class="tile" data-solo="plinko">
           <span class="tile-title">Plinko</span>
           <span class="tile-sub">Куля крізь штифти</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g fill="currentColor" opacity=".75"><circle cx="80" cy="38" r="3"/><circle cx="62" cy="58" r="3"/><circle cx="98" cy="58" r="3"/><circle cx="44" cy="78" r="3"/><circle cx="80" cy="78" r="3"/><circle cx="116" cy="78" r="3"/><circle cx="26" cy="98" r="3"/><circle cx="62" cy="98" r="3"/><circle cx="98" cy="98" r="3"/><circle cx="134" cy="98" r="3"/></g>
-            <circle cx="71" cy="20" r="7" fill="url(#goldG)"/>
-          </svg>
+          <canvas class="tile-art tile-motion" data-motion="plinko" aria-hidden="true"></canvas>
         </button>
         <button class="tile" data-solo="crash">
           <span class="tile-title">Ракета</span>
           <span class="tile-sub">Забери до вибуху</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <path d="M14 108 C60 104 98 84 128 30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="5 5" opacity=".6"/>
-            <g transform="translate(128 30) rotate(32)"><path d="M0 -20 C9 -10 9 6 6 14 H-6 C-9 6 -9 -10 0 -20Z" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="2"/><circle cx="0" cy="-3" r="3.5" fill="currentColor"/><path d="M-6 8 L-13 17 L-6 14Z M6 8 L13 17 L6 14Z" fill="url(#goldG)"/><path d="M-3 16 L0 27 L3 16Z" fill="currentColor" opacity=".8"/></g>
-          </svg>
+          <canvas class="tile-art tile-motion" data-motion="rocket" aria-hidden="true"></canvas>
         </button>
         <button class="tile" data-solo="rocket">
           <span class="tile-title">Спільна ракета</span>
           <span class="tile-sub">Один політ на всіх</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <path d="M14 108 C60 104 98 84 128 30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="5 5" opacity=".6"/>
-            <g transform="translate(128 30) rotate(32)"><path d="M0 -20 C9 -10 9 6 6 14 H-6 C-9 6 -9 -10 0 -20Z" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="2"/><circle cx="0" cy="-3" r="3.5" fill="currentColor"/><path d="M-6 8 L-13 17 L-6 14Z M6 8 L13 17 L6 14Z" fill="url(#goldG)"/><path d="M-3 16 L0 27 L3 16Z" fill="currentColor" opacity=".8"/></g>
-            <g fill="currentColor" opacity=".75"><circle cx="30" cy="30" r="5"/><circle cx="48" cy="46" r="5"/><circle cx="26" cy="54" r="5"/></g>
-          </svg>
+          <canvas class="tile-art tile-motion" data-motion="shared-rocket" aria-hidden="true"></canvas>
         </button>
         <button class="tile" data-solo="trade">
           <span class="tile-title">Вгору/Вниз</span>
           <span class="tile-sub">Ціна з плечем</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <path d="M12 96 L36 74 L52 86 L78 54 L96 66 L124 30 L144 40" fill="none" stroke="url(#goldG)" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-            <path d="M144 22 L152 34 H136Z" fill="currentColor"/>
-          </svg>
+          <canvas class="tile-art tile-motion" data-motion="up-down" aria-hidden="true"></canvas>
         </button>
         <button class="tile" data-solo="mines">
           <span class="tile-title">Mines</span>
           <span class="tile-sub">Обходь міни</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g fill="none" stroke="currentColor" stroke-width="2" opacity=".6"><rect x="30" y="52" width="26" height="26" rx="5"/><rect x="62" y="52" width="26" height="26" rx="5"/><rect x="94" y="52" width="26" height="26" rx="5"/><rect x="30" y="84" width="26" height="26" rx="5"/><rect x="94" y="84" width="26" height="26" rx="5"/></g>
-            <path d="M75 20 L90 30 L84 46 H66 L60 30Z" fill="url(#goldG)"/>
-            <circle cx="75" cy="97" r="9" fill="currentColor"/><path d="M75 82 V88 M64 86 L69 91 M86 86 L81 91" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-          </svg>
+          <canvas class="tile-art tile-motion" data-motion="mines" aria-hidden="true"></canvas>
         </button>
         <button class="tile" data-solo="dice">
           <span class="tile-title">Dice</span>
           <span class="tile-sub">Більше чи менше</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g transform="translate(78 34) rotate(-12)"><rect width="52" height="52" rx="10" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="2"/><g fill="currentColor"><circle cx="14" cy="14" r="4.5"/><circle cx="38" cy="14" r="4.5"/><circle cx="26" cy="26" r="4.5"/><circle cx="14" cy="38" r="4.5"/><circle cx="38" cy="38" r="4.5"/></g></g>
-            <g transform="translate(24 66) rotate(10)"><rect width="40" height="40" rx="8" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.8"/><g fill="currentColor"><circle cx="12" cy="12" r="3.6"/><circle cx="28" cy="28" r="3.6"/></g></g>
-          </svg>
+          <canvas class="tile-art tile-motion" data-motion="dice" aria-hidden="true"></canvas>
         </button>
         <button class="tile" data-solo="hilo">
           <span class="tile-title">Hi-Lo</span>
           <span class="tile-sub">Вище чи нижче</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g transform="translate(40 36) rotate(-8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">7</text><text x="25" y="52" class="ta-big">♦</text></g>
-            <path d="M118 52 L130 36 L142 52Z M118 68 L130 84 L142 68Z" fill="currentColor"/>
-          </svg>
+          <canvas class="tile-art tile-motion" data-motion="hi-lo" aria-hidden="true"></canvas>
         </button>
         <button class="tile" data-solo="roulette">
           <span class="tile-title">Рулетка</span>
           <span class="tile-sub">Європейська</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <circle cx="80" cy="66" r="44" fill="none" stroke="url(#goldG)" stroke-width="3"/><circle cx="80" cy="66" r="30" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 5" opacity=".7"/><circle cx="80" cy="66" r="9" fill="url(#goldG)"/>
-            <circle cx="108" cy="40" r="5" fill="currentColor"/>
-          </svg>
+          <canvas class="tile-art tile-motion" data-motion="roulette" aria-hidden="true"></canvas>
         </button>
         <button class="tile" data-solo="keno">
           <span class="tile-title">Keno</span>
           <span class="tile-sub">Збери числа</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g fill="none" stroke="currentColor" stroke-width="1.8" opacity=".6"><rect x="26" y="40" width="22" height="22" rx="5"/><rect x="54" y="40" width="22" height="22" rx="5"/><rect x="82" y="40" width="22" height="22" rx="5"/><rect x="110" y="40" width="22" height="22" rx="5"/><rect x="26" y="68" width="22" height="22" rx="5"/><rect x="110" y="68" width="22" height="22" rx="5"/></g>
-            <g fill="url(#goldG)"><rect x="54" y="68" width="22" height="22" rx="5"/><rect x="82" y="68" width="22" height="22" rx="5"/></g>
-          </svg>
+          <canvas class="tile-art tile-motion" data-motion="keno" aria-hidden="true"></canvas>
         </button>
         <button class="tile" data-solo="wheel">
           <span class="tile-title">Колесо</span>
           <span class="tile-sub">Крути й вигравай</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <circle cx="80" cy="68" r="42" fill="none" stroke="url(#goldG)" stroke-width="3"/>
-            <path d="M80 68 L80 26 M80 68 L116 47 M80 68 L116 89 M80 68 L80 110 M80 68 L44 89 M80 68 L44 47" stroke="currentColor" stroke-width="2" opacity=".6"/>
-            <path d="M80 18 L89 6 H71Z" fill="currentColor"/><circle cx="80" cy="68" r="8" fill="url(#goldG)"/>
-          </svg>
+          <canvas class="tile-art tile-motion" data-motion="wheel" aria-hidden="true"></canvas>
         </button>
         <button class="tile" data-solo="tower">
           <span class="tile-title">Tower</span>
           <span class="tile-sub">Піднімайся вгору</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g fill="none" stroke="currentColor" stroke-width="1.8" opacity=".6"><rect x="46" y="86" width="22" height="18" rx="4"/><rect x="72" y="86" width="22" height="18" rx="4"/><rect x="98" y="86" width="22" height="18" rx="4"/><rect x="46" y="62" width="22" height="18" rx="4"/><rect x="98" y="62" width="22" height="18" rx="4"/></g>
-            <g fill="url(#goldG)"><rect x="72" y="62" width="22" height="18" rx="4"/><rect x="59" y="38" width="22" height="18" rx="4"/><rect x="85" y="14" width="22" height="18" rx="4"/></g>
-          </svg>
+          <canvas class="tile-art tile-motion" data-motion="tower" aria-hidden="true"></canvas>
         </button>
         <button class="tile" data-solo="baccarat">
           <span class="tile-title">Баккара</span>
           <span class="tile-sub">Гравець, Банкір чи Нічия</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g transform="translate(26 40) rotate(-10)"><rect width="46" height="66" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="19" class="ta-r">9</text><text x="23" y="48" class="ta-big">♠</text></g>
-            <g transform="translate(86 36) rotate(9)"><rect width="46" height="66" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="19" class="ta-r">K</text><text x="23" y="48" class="ta-big">♥</text></g>
-          </svg>
+          <canvas class="tile-art tile-motion" data-motion="baccarat" aria-hidden="true"></canvas>
         </button>
         <button class="tile" data-solo="slots">
           <span class="tile-title">Слоти</span>
           <span class="tile-sub">5 барабанів, 10 ліній</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g fill="none" stroke="url(#goldG)" stroke-width="2.4"><rect x="24" y="30" width="30" height="70" rx="6"/><rect x="62" y="30" width="30" height="70" rx="6"/><rect x="100" y="30" width="30" height="70" rx="6"/></g>
-            <g fill="currentColor" font-family="Manrope,sans-serif" font-weight="800" font-size="22" text-anchor="middle"><text x="39" y="73">7</text><text x="77" y="73">7</text><text x="115" y="73">7</text></g>
-          </svg>
+          <canvas class="tile-art tile-motion" data-motion="slots" aria-hidden="true"></canvas>
         </button>
       </div>
 
@@ -927,6 +885,7 @@
   <script src="solo.js"></script>
   <script src="pit.js"></script>
   <script src="rocket.js"></script>
+  <script src="piramida-motion.js"></script>
   <script src="meta.js"></script>
 </body>
 </html>

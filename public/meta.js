@@ -331,3 +331,11 @@
 
   window.PiramidaMeta = { onMessage, renderHome };
 })();
+
+// animated mini-game tiles (Piramida Motion: transparent canvas, pauses off-screen / in a background tab / with reduced motion)
+(() => {
+  if (!window.PiramidaMotion) return;
+  document.querySelectorAll('canvas[data-motion]').forEach((cv) => {
+    try { window.PiramidaMotion.mount(cv, cv.dataset.motion); } catch (e) { console.error('motion', e.message); }
+  });
+})();
