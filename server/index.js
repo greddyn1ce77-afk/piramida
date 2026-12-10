@@ -288,7 +288,7 @@ const sendIndex = (_req, res) => {
 app.get(['/', '/index.html'], sendIndex);
 app.use(express.static(PUBLIC_DIR, {
   index: false,
-  setHeaders: (res) => res.set('Cache-Control', 'no-cache'),
+  setHeaders: (res, file) => res.set('Cache-Control', /[\\/]bg[\\/]/.test(file) ? 'public, max-age=86400' : 'no-cache'), // the background video is big and rarely changes
 }));
 
 const server = http.createServer(app);

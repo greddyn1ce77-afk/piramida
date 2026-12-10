@@ -222,6 +222,8 @@
     if (tg?.initData) atTable ? tg.BackButton.show() : tg.BackButton.hide();
     if (!atTable) $('result').classList.add('hidden');
     if (screen === 'table') closeSheets();
+    document.body.classList.toggle('at-table', screen === 'table');
+    window.PiramidaBg?.sync();
   }
 
   function setBalance(n) {

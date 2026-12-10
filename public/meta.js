@@ -339,3 +339,19 @@
     try { window.PiramidaMotion.mount(cv, cv.dataset.motion); } catch (e) { console.error('motion', e.message); }
   });
 })();
+
+// the dunes video: runs only when it is visible (not at a table, not in a background tab, not with reduced motion)
+(() => {
+  const v = document.getElementById('bgVideo');
+  if (!v) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  function sync() {
+    const want = !document.body.classList.contains('at-table') && !document.hidden && !reduce.matches;
+    if (want) v.play().catch(() => {});          // Low Power Mode etc.: the poster stays
+    else v.pause();
+  }
+  document.addEventListener('visibilitychange', sync);
+  reduce.addEventListener?.('change', sync);
+  window.PiramidaBg = { sync };
+  sync();
+})();

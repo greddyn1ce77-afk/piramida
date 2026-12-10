@@ -37,7 +37,9 @@
   --tabbar-h: 64px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+html { background: var(--bg); }
+body { background: transparent; }
+html, body { margin: 0; height: 100%; color: var(--text);
   font: 500 15px/1.4 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; overscroll-behavior: none; }
 button { font: inherit; color: inherit; }
 .hidden { display: none !important; }
@@ -856,3 +858,9 @@ canvas.tile-motion { aspect-ratio: 240 / 144; height: auto; pointer-events: none
 .solo-grid .tile { flex-basis: 170px; width: 170px; aspect-ratio: 1 / 1.02; }
 .solo-grid .tile canvas.tile-motion { width: 124%; left: -12%; right: auto; bottom: -6px; }
 .solo-grid .tile:last-child:nth-child(n) canvas.tile-motion { width: 124%; left: -12%; right: auto; bottom: -6px; }
+
+/* ---------- living background: dunes loop behind every screen except the tables ---------- */
+.bg { position: fixed; inset: 0; z-index: -1; background: #000; overflow: hidden; }
+.bg video { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .92; }
+.bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .35) 0%, rgba(0, 0, 0, .1) 40%, rgba(0, 0, 0, .3) 100%); }
+body.at-table .bg { display: none; }
