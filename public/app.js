@@ -101,7 +101,7 @@
 
   function applyPrefs() {
     const root = document.documentElement.style;
-    const th = pick(THEMES, prefs.theme);
+    const th = THEMES[0]; // one fixed gold theme, the choice was removed from the profile
     const rgb = hexRgb(th.gold);
     root.setProperty('--gold', th.gold);
     root.setProperty('--gold-hi', th.hi);
@@ -140,7 +140,7 @@
   }
 
   function renderLook() {
-    const th = pick(THEMES, prefs.theme), rgb = hexRgb(th.gold);
+    const th = THEMES[0], rgb = hexRgb(th.gold);
     $('lookPrev').innerHTML = `<svg class="felt-mark"><use href="#i-mark"/></svg>${cardHTML('AS')}${cardHTML('QH')}${cardHTML(null)}`;
     const row = (id, list, key, swatch) => {
       $(id).innerHTML = '';
@@ -157,10 +157,6 @@
         $(id).append(b);
       }
     };
-    row('optTheme', THEMES, 'theme', (sw, t) => {
-      sw.innerHTML = '<div class="sw-theme"></div>';
-      sw.firstChild.style.background = `linear-gradient(135deg, ${t.hi}, ${t.lo})`;
-    });
     row('optTable', TABLES, 'table', (sw, t) => {
       if (t.id === 'classic') {
         sw.innerHTML = '<div class="sw-felt"></div>';
@@ -347,7 +343,7 @@
     return `<span class="dots">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
   }
 
-  const SOLO_NAMES = { plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз', mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower', baccarat: 'Баккара', slots: 'Слоти', rocket: 'Спільна ракета' };
+  const SOLO_NAMES = { plinko: 'Plinko', crash: 'Ракета', trade: 'Вгору/Вниз', mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno', wheel: 'Колесо', tower: 'Tower', baccarat: 'Баккара', slots: 'Слоти', rocket: 'Ракета' };
   const GAME_NAMES = { seka: 'Сєка', ochko: '21', durak: 'Дурак', bura: 'Бура', blackjack: 'Блекджек', poker: 'Покер' };
   const GAME_META = { poker: 'Техаський холдем · до 6 гравців', blackjack: 'Проти дилера · до 5 гравців', seka: '3 карти · до 6 гравців', ochko: 'Очко з банкіром · до 6 гравців', durak: 'Підкидний і перевідний · до 6 гравців', bura: 'Класична 1×1 · до 31 очка' };
   function setGame(g) {

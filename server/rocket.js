@@ -141,7 +141,7 @@ class RocketRoom {
 
   _record(b, combo) {
     if (typeof this.wallet.recordHand !== 'function') return;
-    this.wallet.recordHand(b.id, { ts: this.now(), game: 'rocket', table: 'Спільна ракета', private: false,
+    this.wallet.recordHand(b.id, { ts: this.now(), game: 'rocket', table: 'Ракета', private: false,
       ante: b.bet, delta: (b.payout || 0) - b.bet, won: (b.payout || 0) > b.bet, folded: false, combo });
   }
 

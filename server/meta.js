@@ -60,7 +60,7 @@ const QUESTS = [
 const QUEST_BY_ID = new Map(QUESTS.map((q) => [q.id, q]));
 const GAME_LABEL = {
   seka: 'Сєка', ochko: '21', durak: 'Дурак', bura: 'Бура', blackjack: 'Блекджек', poker: 'Покер', plinko: 'Plinko', crash: 'Ракета',
-  rocket: 'Спільна ракета', trade: 'Вгору/Вниз', mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno',
+  rocket: 'Ракета', trade: 'Вгору/Вниз', mines: 'Mines', dice: 'Dice', hilo: 'Hi-Lo', roulette: 'Рулетка', keno: 'Keno',
   wheel: 'Колесо', tower: 'Tower', baccarat: 'Баккара', slots: 'Слоти', case: 'Кейс',
 };
 
