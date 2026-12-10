@@ -23,6 +23,8 @@
       <symbol id="i-home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/></symbol>
       <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></g></symbol>
       <symbol id="i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6z" stroke-linejoin="round"/></g></symbol>
+      <symbol id="i-flame" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" d="M12 3c.5 3.2-2.5 4.6-3.6 7.2C7.3 12.7 8 15 9.4 16c-.3-1.6.5-2.8 1.6-3.6 0 2 2.3 2.6 2.3 4.8 0 1.2-.7 2.1-1.6 2.6 3.6.2 5.8-2 5.8-5.1 0-3.4-2.5-4.6-3.6-6.7C13.2 6.4 12.4 4.8 12 3z"/></symbol>
+      <symbol id="i-people" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.8 19.5c.6-3.4 3-5 6.2-5s5.6 1.6 6.2 5z"/><path d="M15.5 5.3a3.4 3.4 0 0 1 0 6.4M17.5 14.9c2.2.5 3.4 2 3.7 4.6"/></g></symbol>
       <symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 5 8 12l7 7"/></symbol>
       <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7"/></g></symbol>
       <linearGradient id="cardFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1a17"/><stop offset="1" stop-color="#0b0b0a"/></linearGradient>
@@ -57,108 +59,44 @@
         <span id="bonusNote" class="muted xs hidden"></span>
       </div>
 
-      <section class="hero-card" id="hero">
-        <div class="hero-text">
-          <h2 id="heroTitle">Сєка</h2>
-          <p class="hero-meta" id="heroMeta">3 карти · до 6 гравців</p>
-          <button class="btn gold" id="quickPlay">Грати демо</button>
-        </div>
-        <svg class="hero-art" viewBox="0 0 260 220" aria-hidden="true">
-          <defs>
-            <radialGradient id="glow" cx="60%" cy="45%" r="60%"><stop offset="0" style="stop-color:var(--gold)" stop-opacity=".28"/><stop offset="1" style="stop-color:var(--gold)" stop-opacity="0"/></radialGradient>
-          </defs>
-          <rect width="260" height="220" fill="url(#glow)"/>
-          <g class="art-seka">
-          <g transform="translate(58 70) rotate(-16)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
-          <g transform="translate(112 46) rotate(2)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">K</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
-          <g transform="translate(168 52) rotate(18)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">7</text><text x="14" y="56" class="ha-s">♣</text><text x="46" y="98" class="ha-big">♣</text><text x="72" y="24" class="ha-star">★</text></g>
-          </g>
-          <g class="art-ochko">
-            <g transform="translate(70 62) rotate(-12)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
-            <g transform="translate(128 50) rotate(10)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">K</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
-            <text x="214" y="46" class="ha-21">21</text>
-          </g>
-          <g class="art-blackjack" transform="translate(26 12) scale(.9)">
-            <g transform="translate(70 62) rotate(-12)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
-            <g transform="translate(128 50) rotate(10)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">J</text><text x="14" y="56" class="ha-s">♦</text><text x="46" y="98" class="ha-big">♦</text></g>
-            <text x="136" y="36" class="ha-21">3:2</text>
-          </g>
-          <g class="art-poker" transform="translate(26 12) scale(.9)">
-            <g transform="translate(70 62) rotate(-12)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
-            <g transform="translate(128 50) rotate(10)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
-            <circle cx="150" cy="22" r="14" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="5 4"/>
-          </g>
-          <g class="art-bura">
-            <g transform="translate(62 66) rotate(-16)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
-            <g transform="translate(112 46) rotate(2)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">10</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
-            <g transform="translate(168 54) rotate(18)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">K</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text><text x="72" y="24" class="ha-star">31</text></g>
-          </g>
-          <g class="art-durak">
-            <g transform="translate(66 62) rotate(-14)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">9</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
-            <g transform="translate(104 78) rotate(8)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">J</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
-            <g transform="translate(166 52) rotate(18)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">6</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
-          </g>
-          <g transform="translate(36 176)"><ellipse cx="22" cy="10" rx="22" ry="8" fill="#0d0d0d" stroke="url(#goldG)" stroke-width="2"/><ellipse cx="22" cy="4" rx="22" ry="8" fill="#141414" stroke="url(#goldG)" stroke-width="2"/><ellipse cx="22" cy="4" rx="11" ry="4" fill="none" stroke="currentColor" stroke-opacity=".6" stroke-dasharray="3 3"/></g>
-        </svg>
+      <section class="banners" id="banners">
+        <button class="banner b-case" data-go="case">
+          <span class="bn-tag hidden" id="bnCaseTag">Готово</span>
+          <span class="bn-title">Безкоштовний кейс</span>
+          <span class="bn-sub">Раз на день · до 5 000 фішок</span>
+          <svg class="bn-art" viewBox="0 0 120 100" aria-hidden="true">
+            <g fill="none" stroke="url(#goldG)" stroke-width="2.4" stroke-linejoin="round"><path d="M18 44 L60 26 L102 44 V82 L60 92 L18 82Z" fill="#161412"/><path d="M18 44 L60 60 L102 44"/><path d="M60 60 V92"/></g>
+            <g fill="url(#goldG)"><circle cx="60" cy="24" r="9"/></g><text x="60" y="28" text-anchor="middle" class="ha-star" style="font-size:12px;fill:#0b0b0a">★</text>
+          </svg>
+        </button>
+        <button class="banner b-friends" data-go="friends">
+          <span class="bn-title">Запроси друзів</span>
+          <span class="bn-sub">+1 000 фішок за кожного</span>
+          <svg class="bn-art" viewBox="0 0 120 100" aria-hidden="true">
+            <g fill="#161412" stroke="url(#goldG)" stroke-width="2.2"><circle cx="46" cy="40" r="14"/><path d="M20 90 C22 68 34 62 46 62 C58 62 70 68 72 90Z"/><circle cx="82" cy="46" r="11" opacity=".8"/><path d="M68 90 C70 74 78 70 86 70 C95 70 103 75 105 90Z" opacity=".8"/></g>
+          </svg>
+        </button>
+        <button class="banner b-quests" data-go="quests">
+          <span class="bn-tag hidden" id="bnQuestTag">0</span>
+          <span class="bn-title">Завдання</span>
+          <span class="bn-sub">Щодня нові нагороди</span>
+          <svg class="bn-art" viewBox="0 0 120 100" aria-hidden="true">
+            <g fill="none" stroke="url(#goldG)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="60" cy="54" r="30" fill="#161412"/><circle cx="60" cy="54" r="19"/><circle cx="60" cy="54" r="7" fill="url(#goldG)"/><path d="M60 54 L92 22"/></g>
+          </svg>
+        </button>
       </section>
 
-      <h2 class="h-section">Ігри</h2>
-      <div class="tile-grid game-grid" id="gameTiles">
-        <button class="tile game on" data-game="seka">
-          <span class="tile-title">Сєка</span>
-          <span class="tile-sub">3 карти</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g transform="translate(24 36) rotate(-16)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♠</text></g>
-            <g transform="translate(58 28) rotate(2)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">K</text><text x="27" y="56" class="ta-big">♠</text></g>
-            <g transform="translate(92 34) rotate(16)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">7</text><text x="27" y="56" class="ta-big">♣</text></g>
-          </svg>
-        </button>
-        <button class="tile game" data-game="ochko">
-          <span class="tile-title">21</span>
-          <span class="tile-sub">З банкіром</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g transform="translate(30 34) rotate(-12)"><rect width="52" height="74" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="21" class="ta-r">A</text><text x="28" y="58" class="ta-big">♠</text></g>
-            <g transform="translate(76 28) rotate(9)"><rect width="52" height="74" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="21" class="ta-r">K</text><text x="28" y="58" class="ta-big">♥</text></g>
-          </svg>
-        </button>
-        <button class="tile game" data-game="durak">
-          <span class="tile-title">Дурак</span>
-          <span class="tile-sub">2 режими</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g transform="translate(26 38) rotate(-14)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">9</text><text x="27" y="56" class="ta-big">♥</text></g>
-            <g transform="translate(60 44) rotate(8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">J</text><text x="27" y="56" class="ta-big">♥</text></g>
-          </svg>
-        </button>
-        <button class="tile game" data-game="bura">
-          <span class="tile-title">Бура</span>
-          <span class="tile-sub">До 31 очка</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g transform="translate(26 38) rotate(-14)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♠</text></g>
-            <g transform="translate(60 44) rotate(8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">10</text><text x="27" y="56" class="ta-big">♠</text></g>
-          </svg>
-        </button>
-        <button class="tile game" data-game="blackjack">
-          <span class="tile-title">Блекджек</span>
-          <span class="tile-sub">Проти дилера</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g transform="translate(26 38) rotate(-14)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♠</text></g>
-            <g transform="translate(60 44) rotate(8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">J</text><text x="27" y="56" class="ta-big">♦</text></g>
-          </svg>
-        </button>
-        <button class="tile game" data-game="poker">
-          <span class="tile-title">Покер</span>
-          <span class="tile-sub">Техаський холдем</span>
-          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g transform="translate(26 38) rotate(-14)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♠</text></g>
-            <g transform="translate(60 44) rotate(8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♥</text></g>
-          </svg>
-        </button>
+      <div class="quick-row">
+        <button class="btn gold" id="quickPlay2">Швидка гра</button>
+        <button class="btn ghost" id="joinCode2">Увійти за кодом</button>
       </div>
 
-      <h2 class="h-section" id="tablesTitle">Столи</h2>
-      <div id="tableList" class="table-list"></div>
+      <div class="live-wrap hidden" id="liveWrap">
+        <div class="live-label"><i></i>LIVE</div>
+        <div class="live-strip" id="liveStrip"></div>
+      </div>
 
-      <h2 class="h-section">Швидкі ігри</h2>
+      <h2 class="h-section">Міні-ігри</h2>
       <div class="tile-grid game-grid solo-grid" id="soloTiles">
         <button class="tile" data-solo="plinko">
           <span class="tile-title">Plinko</span>
@@ -269,6 +207,107 @@
         </button>
       </div>
 
+      <section class="hero-card" id="hero">
+        <div class="hero-text">
+          <h2 id="heroTitle">Сєка</h2>
+          <p class="hero-meta" id="heroMeta">3 карти · до 6 гравців</p>
+          <button class="btn gold" id="quickPlay">Грати демо</button>
+        </div>
+        <svg class="hero-art" viewBox="0 0 260 220" aria-hidden="true">
+          <defs>
+            <radialGradient id="glow" cx="60%" cy="45%" r="60%"><stop offset="0" style="stop-color:var(--gold)" stop-opacity=".28"/><stop offset="1" style="stop-color:var(--gold)" stop-opacity="0"/></radialGradient>
+          </defs>
+          <rect width="260" height="220" fill="url(#glow)"/>
+          <g class="art-seka">
+          <g transform="translate(58 70) rotate(-16)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+          <g transform="translate(112 46) rotate(2)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">K</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+          <g transform="translate(168 52) rotate(18)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">7</text><text x="14" y="56" class="ha-s">♣</text><text x="46" y="98" class="ha-big">♣</text><text x="72" y="24" class="ha-star">★</text></g>
+          </g>
+          <g class="art-ochko">
+            <g transform="translate(70 62) rotate(-12)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+            <g transform="translate(128 50) rotate(10)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">K</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
+            <text x="214" y="46" class="ha-21">21</text>
+          </g>
+          <g class="art-blackjack" transform="translate(26 12) scale(.9)">
+            <g transform="translate(70 62) rotate(-12)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+            <g transform="translate(128 50) rotate(10)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">J</text><text x="14" y="56" class="ha-s">♦</text><text x="46" y="98" class="ha-big">♦</text></g>
+            <text x="136" y="36" class="ha-21">3:2</text>
+          </g>
+          <g class="art-poker" transform="translate(26 12) scale(.9)">
+            <g transform="translate(70 62) rotate(-12)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+            <g transform="translate(128 50) rotate(10)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
+            <circle cx="150" cy="22" r="14" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="5 4"/>
+          </g>
+          <g class="art-bura">
+            <g transform="translate(62 66) rotate(-16)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">A</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+            <g transform="translate(112 46) rotate(2)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">10</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+            <g transform="translate(168 54) rotate(18)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">K</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text><text x="72" y="24" class="ha-star">31</text></g>
+          </g>
+          <g class="art-durak">
+            <g transform="translate(66 62) rotate(-14)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">9</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
+            <g transform="translate(104 78) rotate(8)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">J</text><text x="14" y="56" class="ha-s">♥</text><text x="46" y="98" class="ha-big">♥</text></g>
+            <g transform="translate(166 52) rotate(18)"><use href="#heroCard"/><text x="13" y="34" class="ha-r">6</text><text x="14" y="56" class="ha-s">♠</text><text x="46" y="98" class="ha-big">♠</text></g>
+          </g>
+          <g transform="translate(36 176)"><ellipse cx="22" cy="10" rx="22" ry="8" fill="#0d0d0d" stroke="url(#goldG)" stroke-width="2"/><ellipse cx="22" cy="4" rx="22" ry="8" fill="#141414" stroke="url(#goldG)" stroke-width="2"/><ellipse cx="22" cy="4" rx="11" ry="4" fill="none" stroke="currentColor" stroke-opacity=".6" stroke-dasharray="3 3"/></g>
+        </svg>
+      </section>
+
+      <h2 class="h-section">Ігри</h2>
+      <div class="tile-grid game-grid" id="gameTiles">
+        <button class="tile game on" data-game="seka">
+          <span class="tile-title">Сєка</span>
+          <span class="tile-sub">3 карти</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g transform="translate(24 36) rotate(-16)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♠</text></g>
+            <g transform="translate(58 28) rotate(2)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">K</text><text x="27" y="56" class="ta-big">♠</text></g>
+            <g transform="translate(92 34) rotate(16)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">7</text><text x="27" y="56" class="ta-big">♣</text></g>
+          </svg>
+        </button>
+        <button class="tile game" data-game="ochko">
+          <span class="tile-title">21</span>
+          <span class="tile-sub">З банкіром</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g transform="translate(30 34) rotate(-12)"><rect width="52" height="74" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="21" class="ta-r">A</text><text x="28" y="58" class="ta-big">♠</text></g>
+            <g transform="translate(76 28) rotate(9)"><rect width="52" height="74" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="21" class="ta-r">K</text><text x="28" y="58" class="ta-big">♥</text></g>
+          </svg>
+        </button>
+        <button class="tile game" data-game="durak">
+          <span class="tile-title">Дурак</span>
+          <span class="tile-sub">2 режими</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g transform="translate(26 38) rotate(-14)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">9</text><text x="27" y="56" class="ta-big">♥</text></g>
+            <g transform="translate(60 44) rotate(8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">J</text><text x="27" y="56" class="ta-big">♥</text></g>
+          </svg>
+        </button>
+        <button class="tile game" data-game="bura">
+          <span class="tile-title">Бура</span>
+          <span class="tile-sub">До 31 очка</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g transform="translate(26 38) rotate(-14)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♠</text></g>
+            <g transform="translate(60 44) rotate(8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">10</text><text x="27" y="56" class="ta-big">♠</text></g>
+          </svg>
+        </button>
+        <button class="tile game" data-game="blackjack">
+          <span class="tile-title">Блекджек</span>
+          <span class="tile-sub">Проти дилера</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g transform="translate(26 38) rotate(-14)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♠</text></g>
+            <g transform="translate(60 44) rotate(8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">J</text><text x="27" y="56" class="ta-big">♦</text></g>
+          </svg>
+        </button>
+        <button class="tile game" data-game="poker">
+          <span class="tile-title">Покер</span>
+          <span class="tile-sub">Техаський холдем</span>
+          <svg class="tile-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g transform="translate(26 38) rotate(-14)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♠</text></g>
+            <g transform="translate(60 44) rotate(8)"><rect width="50" height="72" rx="6" fill="url(#cardFace)" stroke="url(#goldG)" stroke-width="1.6"/><text x="7" y="20" class="ta-r">A</text><text x="27" y="56" class="ta-big">♥</text></g>
+          </svg>
+        </button>
+      </div>
+
+      <h2 class="h-section" id="tablesTitle">Столи</h2>
+      <div id="tableList" class="table-list"></div>
+
       <h2 class="h-section">Приватний стіл</h2>
       <div class="tile-grid">
         <button class="tile" id="tileCreate">
@@ -293,6 +332,59 @@
           </svg>
         </button>
       </div>
+    </main>
+
+    <!-- TASKS -->
+    <main id="quests" class="screen tabbed hidden">
+      <h1 class="h-page">Завдання</h1>
+      <p class="muted small ph-sub">Виконуйте завдання й отримуйте фішки</p>
+      <div id="questList"></div>
+    </main>
+
+    <!-- FRIENDS -->
+    <main id="friends" class="screen tabbed hidden">
+      <h1 class="h-page">Друзі</h1>
+      <div class="ref-card">
+        <div class="muted small">Реферальний баланс</div>
+        <div class="ref-bal"><span class="chip lg"></span><b id="refBal">0</b></div>
+        <div class="muted small" id="refMin">Мінімум для виведення — 500</div>
+        <button class="btn gold block" id="refClaim" disabled>Забрати</button>
+      </div>
+      <div class="ref-invite">
+        <div class="ri-ico"><svg><use href="#i-mark"/></svg></div>
+        <div class="ri-text"><b>Запросіть друзів</b><span class="muted xs">+1 000 фішок за кожного</span></div>
+        <button class="icon-btn" id="refCopy" aria-label="Скопіювати посилання"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="11" height="11" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></g></svg></button>
+        <button class="icon-btn" id="refShare" aria-label="Поділитись"><svg><use href="#i-share"/></svg></button>
+      </div>
+      <div class="seg" id="refTabs">
+        <button class="seg-btn active" data-rt="info">Інформація</button>
+        <button class="seg-btn" data-rt="list">Реферали</button>
+        <button class="seg-btn" data-rt="stats">Статистика</button>
+      </div>
+      <div id="refBody"></div>
+    </main>
+
+    <!-- DAILY CASE -->
+    <main id="case" class="screen hidden">
+      <div class="case-head">
+        <button class="icon-btn" id="caseBack" aria-label="Назад"><svg><use href="#i-back"/></svg></button>
+        <div class="pill-sm"><span class="chip"></span><b class="js-balance">—</b></div>
+      </div>
+      <h1 class="h-page center-t">Щоденний кейс</h1>
+      <p class="muted small center-t">Безкоштовно раз на день</p>
+      <div class="reel" id="reel"><div class="reel-mark"></div><div class="reel-track" id="reelTrack"></div></div>
+      <div class="case-win hidden" id="caseWin"></div>
+      <button class="btn gold block" id="caseOpen">Відкрити</button>
+      <details class="fair" id="caseFair">
+        <summary>Перевірка чесності</summary>
+        <p class="small muted">До відкриття ми фіксуємо хеш ключа. Після відкриття показуємо сам ключ: sha256(ключ) має збігатись із хешем, а виграш виходить із ключа.</p>
+        <p class="small">Хеш: <code id="caseHash">—</code></p>
+        <p class="small hidden" id="caseSeedRow">Ключ: <code id="caseSeed">—</code></p>
+        <button class="btn sm ghost hidden" id="caseCheck">Перевірити</button>
+        <p class="small muted" id="caseCheckRes"></p>
+      </details>
+      <h2 class="h-section">Вміст кейса</h2>
+      <div class="case-grid" id="caseGrid"></div>
     </main>
 
     <!-- HISTORY -->
@@ -750,7 +842,9 @@
 
     <!-- BOTTOM NAV -->
     <nav class="tabbar hidden" id="tabbar">
-      <button class="tab active" data-tab="lobby"><svg><use href="#i-home"/></svg><span>Лобі</span></button>
+      <button class="tab active" data-tab="lobby"><svg><use href="#i-home"/></svg><span>Головна</span></button>
+      <button class="tab" data-tab="quests"><svg><use href="#i-flame"/></svg><span>Завдання</span><i class="tab-dot hidden" id="questDot"></i></button>
+      <button class="tab" data-tab="friends"><svg><use href="#i-people"/></svg><span>Друзі</span></button>
       <button class="tab" data-tab="history"><svg><use href="#i-clock"/></svg><span>Історія</span></button>
       <button class="tab" data-tab="profile"><svg><use href="#i-user"/></svg><span>Профіль</span></button>
     </nav>
@@ -833,5 +927,6 @@
   <script src="solo.js"></script>
   <script src="pit.js"></script>
   <script src="rocket.js"></script>
+  <script src="meta.js"></script>
 </body>
 </html>

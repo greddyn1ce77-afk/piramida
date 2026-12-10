@@ -77,6 +77,12 @@ class Wallet {
     if (entry.delta > 0) st.wins++;
     if (entry.delta > st.best) st.best = entry.delta;
     this._save();
+    if (this.onHand) { try { this.onHand(id, entry); } catch (e) { console.error('onHand failed', e.message); } } // tasks, referrals, LIVE
+  }
+
+  setName(id, name) {
+    const u = this.get(id);
+    if (name && u.name !== name) { u.name = String(name).slice(0, 32); this._save(); }
   }
 
   history(id) {

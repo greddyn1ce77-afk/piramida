@@ -5,11 +5,13 @@
   const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
   const RANK = { J: 'В', Q: 'Д', K: 'К', A: 'Т' };
   const JOKER = '7C';
-  const CLIENT_VERSION = 11;
+  const CLIENT_VERSION = 12;
 
   const state = { user: null, devMode: false, screen: 'loader', tab: 'lobby', game: (() => { try { return localStorage.getItem('piramida_game') || 'seka'; } catch { return 'seka'; } })(), lobby: null, table: null, history: null, clockOffset: 0, prevHandKey: null, raiseOpen: false };
   const startQ = new URLSearchParams(location.search);
-  state.startCode = tg?.initDataUnsafe?.start_param || startQ.get('table') || null; // invite link → private table
+  const startParam = tg?.initDataUnsafe?.start_param || '';
+  state.refCode = /^r_/.test(startParam) ? startParam : startQ.get('ref') || null;      // invite link of a friend → referral
+  state.startCode = (/^r_/.test(startParam) ? '' : startParam) || startQ.get('table') || null; // invite link → private table
   let ws = null;
   let retry = 0;
 
@@ -206,12 +208,12 @@
     toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
   }
 
-  const TABS = ['lobby', 'history', 'profile'];
+  const TABS = ['lobby', 'quests', 'friends', 'history', 'profile'];
   function show(screen) {
     state.screen = screen;
     if (TABS.includes(screen)) state.tab = screen;
     $('loader').classList.toggle('hidden', screen !== 'loader');
-    for (const id of [...TABS, 'table', 'solo']) $(id).classList.toggle('hidden', screen !== id);
+    for (const id of [...TABS, 'table', 'solo', 'case']) $(id).classList.toggle('hidden', screen !== id);
     const atTable = screen === 'table' || screen === 'solo'; // both have the top bar with a back button
     $('topbar').classList.toggle('hidden', !atTable);
     $('tabbar').classList.toggle('hidden', !TABS.includes(screen));
@@ -232,6 +234,8 @@
     if (!tab || tab === state.screen) return;
     tap();
     if (tab === 'history') send({ t: 'history' });
+    if (tab === 'quests') send({ t: 'quests' });
+    if (tab === 'friends') send({ t: 'friends' });
     if (tab === 'profile') renderProfile();
     show(tab);
     window.scrollTo(0, 0);
@@ -251,6 +255,7 @@
     ws.onopen = () => {
       retry = 0;
       const msg = { t: 'auth', v: CLIENT_VERSION, initData: tg?.initData || '' };
+      if (state.refCode) msg.ref = state.refCode;
       if (!tg?.initData) msg.dev = devIdentity();
       ws.send(JSON.stringify(msg));
     };
@@ -304,7 +309,7 @@
         if (state.soloOpen) {
           // after a reconnect go back to the solo game and ask for its state again
           if (state.screen === 'loader') { show('solo'); window.PiramidaSolo?.resync(); }
-        } else if (!TABS.includes(state.screen)) show(state.tab);
+        } else if (!TABS.includes(state.screen) && state.screen !== 'case') show(state.tab);
         if (state.startCode) {
           send({ t: 'joinCode', code: state.startCode });
           state.startCode = null;
@@ -323,6 +328,10 @@
         break;
       case 'solo':
         window.PiramidaSolo?.onMessage(m);
+        break;
+      case 'quests': case 'friends': case 'case': case 'caseResult':
+        if (m.balance != null && m.t !== 'caseResult') setBalance(m.balance); // the case shows its balance after the reel stops
+        window.PiramidaMeta?.onMessage(m);
         break;
       case 'error':
         toast(m.message);
@@ -366,6 +375,7 @@
         </div>
         <button class="btn gold sm" data-join="${t.id}" ${l.balance < t.ante * 2 ? 'disabled' : ''}>Сісти</button>
       </div>`).join('');
+    window.PiramidaMeta?.renderHome(l.meta);
     renderBonus($('bonusBtn'), $('bonusNote'));
     $('bonusLine').classList.toggle('hidden', $('bonusBtn').classList.contains('hidden') && $('bonusNote').classList.contains('hidden'));
   }
@@ -388,14 +398,17 @@
   }
 
   // quick play: the cheapest public table the balance allows
-  $('quickPlay').addEventListener('click', () => {
+  const quickPlay = () => {
     const l = state.lobby;
     if (!l) return;
     const ok = l.tables.filter((t) => (t.game || 'seka') === state.game && l.balance >= t.ante * 2 && t.players < t.maxSeats).sort((a, b) => a.ante - b.ante);
     if (!ok.length) return toast(l.bonus.available ? 'Замало фішок — заберіть бонус' : 'Замало фішок для гри');
     tap();
     send({ t: 'join', tableId: ok[0].id });
-  });
+  };
+  $('quickPlay').addEventListener('click', quickPlay);
+  $('quickPlay2').addEventListener('click', quickPlay);
+  $('joinCode2').addEventListener('click', () => $('tileJoin').click());
 
   // ---------- history ----------
   function statTiles(st) {

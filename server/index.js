@@ -14,6 +14,7 @@ const { BuraTable } = require('./bura-table');
 const { BlackjackTable } = require('./blackjack-table');
 const { PokerTable } = require('./poker-table');
 const { SoloHub, GAMES: SOLO_GAMES, PIT_GAMES } = require('./solo');
+const { Meta } = require('./meta');
 
 const PORT = Number(process.env.PORT) || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
@@ -22,7 +23,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const APP_SHORT_NAME = process.env.APP_SHORT_NAME || ''; // set if the Mini App was created via /newapp
 let botUsername = process.env.BOT_USERNAME || '';
 
-const MIN_CLIENT_VERSION = 11;
+const MIN_CLIENT_VERSION = 12;
 const PRIVATE_ANTES = [10, 50, 200];
 const MAX_PRIVATE_TABLES = 300;
 const PRIVATE_EMPTY_TTL_MS = 10 * 60 * 1000;
@@ -33,6 +34,7 @@ if (!BOT_TOKEN && !DEV_MODE) {
 }
 
 const wallet = new Wallet(path.join(DATA_DIR, 'wallet.json'));
+const meta = new Meta({ wallet }); // tasks, daily case, referrals, LIVE strip (listens to wallet.recordHand)
 const clients = new Map(); // userId -> { ws, user, tableId }
 
 const TABLE_DEFS = [
@@ -87,6 +89,7 @@ function lobbyPayload(userId) {
     bonus: wallet.bonusStatus(userId),
     stats: wallet.stats(userId),
     prefs: wallet.prefs(userId),
+    meta: { ready: meta.readyCount(userId), caseReady: meta.caseStatus(userId).available, live: meta.liveFeed(10) },
     tables: [...tables.values()].filter((t) => !t.isPrivate).map((t) => t.summary()),
   };
 }
@@ -239,6 +242,24 @@ function handle(c, msg) {
     case 'bonus':
       if (!wallet.claimBonus(c.user.id)) throw new Error('Бонус зараз недоступний');
       return send(c.ws, lobbyPayload(c.user.id));
+    case 'quests':
+      return send(c.ws, { t: 'quests', ...meta.quests(c.user.id), balance: wallet.balance(c.user.id) });
+    case 'questClaim': {
+      const reward = meta.claimQuest(c.user.id, String(msg.id));
+      return send(c.ws, { t: 'quests', ...meta.quests(c.user.id), balance: wallet.balance(c.user.id), claimed: reward });
+    }
+    case 'case':
+      return send(c.ws, { t: 'case', ...meta.caseStatus(c.user.id), balance: wallet.balance(c.user.id) });
+    case 'caseOpen': {
+      const res = meta.caseOpen(c.user.id);
+      return send(c.ws, { t: 'caseResult', ...res, next: meta.caseStatus(c.user.id), balance: wallet.balance(c.user.id) });
+    }
+    case 'friends':
+      return send(c.ws, { t: 'friends', ...meta.friends(c.user.id), link: inviteLinkFor('r_' + c.user.id), balance: wallet.balance(c.user.id) });
+    case 'refClaim': {
+      const amount = meta.claimRef(c.user.id);
+      return send(c.ws, { t: 'friends', ...meta.friends(c.user.id), link: inviteLinkFor('r_' + c.user.id), balance: wallet.balance(c.user.id), claimed: amount });
+    }
     default:
       throw new Error('unknown message');
   }
@@ -257,7 +278,8 @@ const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8')
   .replace('src="app.js"', `src="app.js?v=${BUILD}"`)
   .replace('src="solo.js"', `src="solo.js?v=${BUILD}"`)
   .replace('src="pit.js"', `src="pit.js?v=${BUILD}"`)
-  .replace('src="rocket.js"', `src="rocket.js?v=${BUILD}"`);
+  .replace('src="rocket.js"', `src="rocket.js?v=${BUILD}"`)
+  .replace('src="meta.js"', `src="meta.js?v=${BUILD}"`);
 const sendIndex = (_req, res) => {
   res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.type('html').send(indexHtml);
@@ -293,6 +315,10 @@ wss.on('connection', (ws) => {
         return ws.close(4003, 'unauthorized');
       }
       clearTimeout(authTimeout);
+      const isNew = !wallet.users.has(user.id);
+      wallet.get(user.id);
+      wallet.setName(user.id, user.name);
+      if (isNew && msg.ref) meta.attach(user.id, String(msg.ref).replace(/^r_/, '')); // opened through an invite link
       const prev = clients.get(user.id);
       if (prev) {
         // same user opened the app again: take over the session, keep the seat
@@ -371,4 +397,4 @@ loadBotUsername();
 
 server.listen(PORT, () => console.log(`Piramida server on :${PORT}${DEV_MODE ? ' (DEV_MODE)' : ''}`));
 
-module.exports = { server, tables, wallet, solo };
+module.exports = { server, tables, wallet, solo, meta };
