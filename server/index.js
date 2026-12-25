@@ -16,6 +16,7 @@ const { PokerTable } = require('./poker-table');
 const { SoloHub, GAMES: SOLO_GAMES, PIT_GAMES } = require('./solo');
 const { Meta } = require('./meta');
 const { Admin } = require('./admin');
+const { cleanPhoto } = require('./auth');
 
 const PORT = Number(process.env.PORT) || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
@@ -122,10 +123,25 @@ function lobbyPayload(userId) {
   };
 }
 
+// profile pictures of the people seated at a table (bots get theirs from the client by name)
+function avatarsAt(t) {
+  const av = {};
+  for (const s of t.seats) {
+    if (s.isBot) continue;
+    const p = wallet.users.get(s.id)?.photo;
+    if (p) av[s.id] = p;
+  }
+  return av;
+}
+
+function tableMsg(t, userId) {
+  return { t: 'table', table: t.view(userId), balance: wallet.balance(userId), av: avatarsAt(t) };
+}
+
 function broadcastTable(table) {
   for (const c of clients.values()) {
     if (c.tableId === table.id) {
-      send(c.ws, { t: 'table', table: table.view(c.user.id), balance: wallet.balance(c.user.id) });
+      send(c.ws, tableMsg(table, c.user.id));
     } else if (!c.tableId) {
       send(c.ws, lobbyPayload(c.user.id));
     }
@@ -192,7 +208,7 @@ function joinTable(c, t) {
   if (c.tableId && c.tableId !== t.id) leaveTable(c);
   t.join(c.user);
   c.tableId = t.id;
-  send(c.ws, { t: 'table', table: t.view(c.user.id), balance: wallet.balance(c.user.id) });
+  send(c.ws, tableMsg(t, c.user.id));
   send(c.ws, { t: 'chatLog', log: t.chatLog });
 }
 
@@ -450,7 +466,7 @@ wss.on('connection', (ws) => {
       if (msg.t !== 'auth') return;
       let user = validateInitData(msg.initData, BOT_TOKEN);
       if (!user && DEV_MODE && msg.dev?.id) {
-        user = { id: 'dev' + String(msg.dev.id).slice(0, 32), name: String(msg.dev.name || 'Dev').slice(0, 32) };
+        user = { id: 'dev' + String(msg.dev.id).slice(0, 32), name: String(msg.dev.name || 'Dev').slice(0, 32), photo: cleanPhoto(msg.dev.photo) };
       }
       if (!user) {
         send(ws, { t: 'error', message: 'Не вдалося авторизуватися через Telegram' });
@@ -465,6 +481,7 @@ wss.on('connection', (ws) => {
       const isNew = !wallet.users.has(user.id);
       wallet.get(user.id);
       wallet.setName(user.id, user.name);
+      wallet.setPhoto(user.id, user.photo);
       if (isNew && msg.ref) meta.attach(user.id, String(msg.ref).replace(/^r_/, '')); // opened through an invite link
       if (isNew) admin.onNew(user.id); else admin.touch(user.id);
       const prev = clients.get(user.id);
@@ -484,7 +501,7 @@ wss.on('connection', (ws) => {
         send(ws, { t: 'error', message: 'Вийшла нова версія гри. Закрийте її повністю і відкрийте знову.' });
       }
       if (c.tableId) {
-        send(ws, { t: 'table', table: tables.get(c.tableId).view(user.id), balance: wallet.balance(user.id) });
+        send(ws, tableMsg(tables.get(c.tableId), user.id));
         send(ws, { t: 'chatLog', log: tables.get(c.tableId).chatLog });
       }
       else send(ws, lobbyPayload(user.id));

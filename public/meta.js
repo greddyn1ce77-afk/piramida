@@ -2,7 +2,7 @@
 // Home extras (banners, LIVE strip), «Завдання», «Друзі» and the daily case. Everything is computed by the server; this file draws it.
 (() => {
   const A = window.PiramidaApp;
-  const { $, send, toast, tap, haptic, fmt, esc, show, state, tg } = A;
+  const { $, send, toast, tap, haptic, fmt, esc, show, state, tg, smallAva } = A;
 
   const M = { quests: null, friends: null, kase: null, rt: 'info', spinning: false, last: null, timer: null };
 
@@ -43,7 +43,7 @@
     const live = meta.live || [];
     $('liveWrap').classList.toggle('hidden', !live.length);
     $('liveStrip').innerHTML = live.map((w) => `
-      <div class="live-item"><span class="li-name">${esc(w.name)}</span><span class="li-win">+${fmt(w.win)}</span><span class="li-game">${esc(w.game)}</span></div>`).join('');
+      <div class="live-item"><span class="li-name">${smallAva(w.ava, w.name)}${esc(w.name)}</span><span class="li-win">+${fmt(w.win)}</span><span class="li-game">${esc(w.game)}</span></div>`).join('');
   }
 
   document.addEventListener('click', (e) => {
@@ -267,7 +267,7 @@
         </div>`;
     } else if (M.rt === 'list') {
       $('refBody').innerHTML = f.kids.length ? `<div class="q-card">${f.kids.map((k) => `
-        <div class="q-row"><div class="q-ico friends">${icon('friends')}</div>
+        <div class="q-row"><div class="q-ico friends ava-box">${k.ava ? `<img src="${esc(k.ava)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}${icon('friends')}</div>
           <div class="q-main"><div class="q-title">${esc(k.name)}</div><div class="q-desc">${k.q ? 'Грає' : 'Ще не зіграв першу роздачу'}</div></div>
           <div class="q-reward big"><span class="chip"></span>${fmt(k.earned)}</div></div>`).join('')}</div>`
         : '<div class="empty"><svg><use href="#i-mark"/></svg><div>Запросіть першого друга за посиланням</div></div>';

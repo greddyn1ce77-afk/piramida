@@ -134,7 +134,7 @@ class Meta {
   }
 
   _live(u, game, win) {
-    this.live.unshift({ name: u.name || 'Гравець', game: GAME_LABEL[game] || game, win, ts: this.now() });
+    this.live.unshift({ name: u.name || 'Гравець', ava: u.photo || null, game: GAME_LABEL[game] || game, win, ts: this.now() });
     if (this.live.length > LIVE_KEEP) this.live.length = LIVE_KEEP;
   }
 
@@ -268,7 +268,7 @@ class Meta {
 
   friends(id) {
     const u = this.wallet.get(id);
-    const kids = (u.kids || []).map((k) => ({ name: k.name, q: !!k.q, earned: Math.floor(num(k.earned)), ts: k.ts }));
+    const kids = (u.kids || []).map((k) => ({ name: k.name, ava: this.wallet.users.get(k.id)?.photo || null, q: !!k.q, earned: Math.floor(num(k.earned)), ts: k.ts }));
     let level2 = 0;
     const mine = new Set((u.kids || []).map((k) => k.id));
     for (const o of this.wallet.users.values()) if (o.ref && mine.has(o.ref.by)) level2++;

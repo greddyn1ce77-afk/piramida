@@ -929,3 +929,19 @@ body.at-table .bg { display: none; }
 .adm-erow .icon-btn { font-size: 14px; color: var(--muted); }
 .adm-msg { background: #000; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 6px 0 10px; font-size: 14px; overflow-wrap: anywhere; }
 .adm-prev { margin-top: 12px; }
+
+/* ---------- avatars: Telegram photos for people, our portraits for bots ---------- */
+.ava { position: relative; }
+.ava-img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: var(--tint-d); }
+.mini-ava { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; flex: none; margin-right: 6px; vertical-align: middle;
+  border: 1px solid var(--gold-line); box-sizing: border-box; }
+.mini-ava.ph { display: inline-grid; place-items: center; font-size: 10px; font-weight: 700; color: var(--gold); background: var(--tint-d); }
+.cm .mini-ava { width: 18px; height: 18px; vertical-align: -4px; }
+.li-name { display: flex; align-items: center; }
+.q-ico.ava-box { position: relative; overflow: hidden; }
+.q-ico.ava-box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.q-ico.ava-box img + svg { display: none; }
+.me-info { display: flex; align-items: center; gap: 10px; }
+.me-ava { position: relative; width: 38px; height: 38px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
+  color: var(--gold); background: var(--tint-d); border: 1.5px solid var(--gold-line); }
+.me-text { min-width: 0; }

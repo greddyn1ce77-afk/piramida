@@ -85,6 +85,14 @@ class Wallet {
     if (name && u.name !== name) { u.name = String(name).slice(0, 32); this._save(); }
   }
 
+  // Telegram profile picture (https URL from the signed initData); cleared when the player hides it
+  setPhoto(id, url) {
+    const u = this.get(id);
+    if ((u.photo || null) === (url || null)) return;
+    if (url) u.photo = url; else delete u.photo;
+    this._save();
+  }
+
   history(id) {
     return this.get(id).history || [];
   }

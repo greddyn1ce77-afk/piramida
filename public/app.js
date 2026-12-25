@@ -30,6 +30,26 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (n) => Number(n).toLocaleString('uk-UA');
 
+  // ---------- avatars ----------
+  // humans: their Telegram profile picture (the server sends the URLs of everyone at the table); bots: our own portraits by name
+  const BOT_AV = { 'Бот Петро': 'petro', 'Бот Оксана': 'oksana', 'Бот Тарас': 'taras', 'Бот Галя': 'halya', 'Бот Микола': 'mykola', 'Бот Ірина': 'iryna' };
+  const avatarUrl = (id, name) => (BOT_AV[name] ? `av/${BOT_AV[name]}.svg` : (state.avatars && state.avatars[id]) || null);
+  // the letter stays underneath: if the picture fails to load it simply disappears
+  const avaInner = (s) => {
+    const letter = esc((s.name || '?').replace('Бот ', '')[0]);
+    const url = avatarUrl(s.id, s.name);
+    return url ? `${letter}<img class="ava-img" src="${esc(url)}" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">` : letter;
+  };
+  function renderMeAva() {
+    const name = state.user?.name || '';
+    const url = (state.avatars && state.avatars[state.table?.meId]) || tg?.initDataUnsafe?.user?.photo_url || null;
+    const key = `${url}|${name}`;
+    if ($('meAva').dataset.k === key) return;
+    $('meAva').dataset.k = key;
+    $('meAva').innerHTML = `${esc(name.trim()[0]?.toUpperCase() || '?')}${url ? `<img class="ava-img" src="${esc(url)}" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">` : ''}`;
+  }
+  const smallAva = (url, name) => (url ? `<img class="mini-ava" src="${esc(url)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span class="mini-ava ph">${esc((name || '?').replace('Бот ', '')[0])}</span>`);
+
   function cardHTML(c, cls = '') {
     if (!c) return `<div class="card back ${cls}"></div>`;
     const r = c.slice(0, -1), s = c.slice(-1);
@@ -318,7 +338,9 @@
         break;
       case 'table':
         state.clockOffset = m.table.serverNow - Date.now();
+        state.avatars = { ...state.avatars, ...(m.av || {}) };
         state.table = m.table;
+        renderMeAva();
         if (m.balance != null) setBalance(m.balance);
         renderTable();
         show('table');
@@ -595,7 +617,7 @@
       if (p) cards = (p.cards || [null, null, null]).map((c) => cardHTML(c, `sm ${newDeal ? 'deal' : ''}`)).join('');
       el.innerHTML = `
         ${p && p.contrib > 0 ? `<div class="bet">${fmt(p.contrib)}</div>` : ''}
-        <div class="ava">${esc((s.name || '?').replace('Бот ', '')[0])}<div class="ring"></div></div>
+        <div class="ava">${avaInner(s)}<div class="ring"></div></div>
         <div class="nm">${esc(s.name)}</div>
         <div class="st">${fmt(p ? p.stack : s.stack)}</div>
         <div class="cards">${cards}</div>
@@ -711,7 +733,7 @@
       const cards = p ? p.cards.map((c) => cardHTML(c, `sm ${newDeal ? 'deal' : ''}`)).join('') : '';
       el.innerHTML = `
         ${p && p.bet > 0 ? `<div class="bet">${fmt(p.bet)}</div>` : ''}
-        <div class="ava">${esc((s.name || '?').replace('Бот ', '')[0])}<div class="ring"></div></div>
+        <div class="ava">${avaInner(s)}<div class="ring"></div></div>
         <div class="nm">${esc(s.name)}</div>
         <div class="st">${fmt(p ? p.stack : s.stack)}</div>
         <div class="cards">${cards}</div>
@@ -900,7 +922,7 @@
       const cards = p ? p.cards.map((c) => cardHTML(c, `sm ${newDeal ? 'deal' : ''}`)).join('') : '';
       el.innerHTML = `
         ${p && p.bet > 0 ? `<div class="bet">${fmt(p.bet)}</div>` : ''}
-        <div class="ava">${esc((s.name || '?').replace('Бот ', '')[0])}<div class="ring"></div></div>
+        <div class="ava">${avaInner(s)}<div class="ring"></div></div>
         <div class="nm">${esc(s.name)}</div>
         <div class="st">${fmt(p ? p.stack : s.stack)}</div>
         <div class="cards">${cards}</div>
@@ -1062,7 +1084,7 @@
       el.innerHTML = `
         ${p && p.bet > 0 ? `<div class="bet">${fmt(p.bet)}</div>` : ''}
         ${h && h.buttonId === s.id ? '<div class="dbtn">D</div>' : ''}
-        <div class="ava">${esc((s.name || '?').replace('Бот ', '')[0])}<div class="ring"></div></div>
+        <div class="ava">${avaInner(s)}<div class="ring"></div></div>
         <div class="nm">${esc(s.name)}${blind ? `<span class="blind">${blind}</span>` : ''}</div>
         <div class="st">${fmt(p ? p.stack : s.stack)}</div>
         <div class="cards">${cards}</div>
@@ -1257,7 +1279,7 @@
       else if (p && h.defId === s.id) tag = 'Захист';
       else if (p && h.mainId === s.id) tag = 'Атака';
       el.innerHTML = `
-        <div class="ava">${esc((s.name || '?').replace('Бот ', '')[0])}<div class="ring"></div></div>
+        <div class="ava">${avaInner(s)}<div class="ring"></div></div>
         ${p && !p.out ? `<div class="dcount">${p.count}</div>` : ''}
         <div class="nm">${esc(s.name)}</div>
         <div class="st">${fmt(p ? p.stack : s.stack)}</div>
@@ -1363,7 +1385,7 @@
       if (result && row) tag = `${row.pts} оч. ${signed(row.delta)}`;
       else if (p && h.leaderId === opp.id) tag = 'Веде';
       el.innerHTML = `
-        <div class="ava">${esc((opp.name || '?').replace('Бот ', '')[0])}<div class="ring"></div></div>
+        <div class="ava">${avaInner(opp)}<div class="ring"></div></div>
         ${p ? `<div class="dcount">${p.count}</div><div class="btricks">${p.tricks} вз.</div>` : ''}
         <div class="nm">${esc(opp.name)}</div>
         <div class="st">${fmt(p ? p.stack : opp.stack)}</div>
@@ -1883,7 +1905,7 @@
         if (m.from !== me && state.muted.has(m.from)) {
           return `<div class="cm muted">🔇 ${esc(m.name)} заглушено · <button data-unmute="${esc(m.from)}">увімкнути</button></div>`;
         }
-        return `<div class="cm ${m.from === me ? 'mine' : ''}">${m.from === me ? `<span class="who">${esc(m.name)}:</span>` : `<button class="who" data-mute="${esc(m.from)}" title="Заглушити">${esc(m.name)}:</button>`}${esc(m.text)}</div>`;
+        return `<div class="cm ${m.from === me ? 'mine' : ''}">${smallAva(avatarUrl(m.from, m.name), m.name)}${m.from === me ? `<span class="who">${esc(m.name)}:</span>` : `<button class="who" data-mute="${esc(m.from)}" title="Заглушити">${esc(m.name)}:</button>`}${esc(m.text)}</div>`;
       }).join('');
     }
     if (stick) list.scrollTop = list.scrollHeight;
@@ -2003,7 +2025,7 @@
   });
 
   // helpers for solo.js (Plinko, Ракета, Вгору/Вниз)
-  window.PiramidaApp = { $, send, toast, tap, haptic, setBalance, fmt, esc, show, state, tg };
+  window.PiramidaApp = { $, send, toast, tap, haptic, setBalance, fmt, esc, show, state, tg, smallAva };
 
   connect();
 })();

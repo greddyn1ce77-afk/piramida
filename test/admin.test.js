@@ -209,3 +209,20 @@ test('log is capped at 500 entries, newest first', () => {
   for (let i = 0; i < 520; i++) admin.setMaint('devadm1', 'poker', i % 2 === 0);
   assert.equal(admin.logList(1000).length, 500);
 });
+
+test('avatars: only plain https photo links are kept, the wallet stores and clears them, LIVE and friends carry them', () => {
+  const { cleanPhoto } = require('../server/auth');
+  assert.equal(cleanPhoto('https://t.me/i/userpic/320/abc.jpg'), 'https://t.me/i/userpic/320/abc.jpg');
+  for (const bad of ['http://t.me/a.jpg', 'javascript:alert(1)', 'https://x.io/a"onerror="1', 'https://x.io/' + 'a'.repeat(300), null, 5]) assert.equal(cleanPhoto(bad), null);
+  const { wallet, meta, hand } = setup();
+  wallet.get('a'); wallet.setPhoto('a', 'https://t.me/i/userpic/320/a.jpg');
+  assert.equal(wallet.get('a').photo, 'https://t.me/i/userpic/320/a.jpg');
+  hand('a', 600);
+  assert.equal(meta.liveFeed(1)[0].ava, 'https://t.me/i/userpic/320/a.jpg');
+  wallet.get('b'); meta.attach('b', 'a');
+  assert.equal(meta.friends('a').kids[0].ava, null);
+  wallet.setPhoto('b', 'https://t.me/i/userpic/320/b.jpg');
+  assert.equal(meta.friends('a').kids[0].ava, 'https://t.me/i/userpic/320/b.jpg');
+  wallet.setPhoto('a', null);                                        // the player hid the picture in Telegram
+  assert.equal(wallet.get('a').photo, undefined);
+});

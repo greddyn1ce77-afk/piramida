@@ -31,10 +31,17 @@ function validateInitData(initData, botToken, nowSec = Math.floor(Date.now() / 1
     return {
       id: 'tg' + u.id,
       name: [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || 'Гравець',
+      photo: cleanPhoto(u.photo_url),
     };
   } catch {
     return null;
   }
 }
 
-module.exports = { validateInitData };
+// the profile picture URL is part of the signed initData; keep only plain https links of sane length
+function cleanPhoto(url) {
+  if (typeof url !== 'string' || url.length > 300 || !/^https:\/\/[^\s"'<>()\\]+$/.test(url)) return null;
+  return url;
+}
+
+module.exports = { validateInitData, cleanPhoto };
