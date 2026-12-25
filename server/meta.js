@@ -80,12 +80,22 @@ function calendar(now) {
 
 const num = (x) => (Number.isFinite(x) ? x : 0);
 
+// the economy knobs the admin panel may change (everything else stays in code)
+function defaultConfig() {
+  return {
+    caseItems: CASE_ITEMS.map(([a, w]) => [a, w]),
+    questRewards: Object.fromEntries(QUESTS.map((q) => [q.id, q.reward])),
+    ref: { bonus: REF_BONUS, l1: REF_L1 * 100, l2: REF_L2 * 100, minClaim: REF_MIN_CLAIM },   // l1/l2 in percent
+  };
+}
+
 class Meta {
   constructor({ wallet, now = Date.now, rand }) {
     this.wallet = wallet;
     this.now = now;
     this.live = [];
     this.rand = rand || null;               // tests: (seed) => randInt
+    this.cfg = defaultConfig();             // economy knobs; the admin panel overrides them (see setConfig)
     wallet.onHand = (id, entry) => this._onHand(id, entry);
   }
 
@@ -150,13 +160,18 @@ class Meta {
     const items = QUESTS.map((qd) => {
       const prog = Math.min(qd.goal, this._progress(qd.src, ctx));
       const claimed = ctx.q.claimed[qd.id] === this._claimKey(qd, ctx);
-      return { id: qd.id, cat: qd.cat, title: qd.title, desc: qd.desc, game: qd.game, goal: qd.goal, reward: qd.reward, prog, state: claimed ? 'done' : prog >= qd.goal ? 'ready' : 'todo' };
+      return { id: qd.id, cat: qd.cat, title: qd.title, desc: qd.desc, game: qd.game, goal: qd.goal, reward: this._reward(qd), prog, state: claimed ? 'done' : prog >= qd.goal ? 'ready' : 'todo' };
     });
     return { items, dayMs: ctx.cal.dayMs, weekMs: ctx.cal.weekMs, ready: items.filter((i) => i.state === 'ready').length };
   }
 
   readyCount(id) {
     return this.quests(id).ready;
+  }
+
+  _reward(qd) {
+    const v = this.cfg.questRewards[qd.id];
+    return Number.isFinite(v) ? v : qd.reward;
   }
 
   claimQuest(id, questId) {
@@ -167,8 +182,9 @@ class Meta {
     if (ctx.q.claimed[qd.id] === key) throw new Error('Нагороду вже забрано');
     if (this._progress(qd.src, ctx) < qd.goal) throw new Error('Завдання ще не виконано');
     ctx.q.claimed[qd.id] = key;
-    this.wallet.give(id, qd.reward);
-    return qd.reward;
+    const reward = this._reward(qd);
+    this.wallet.give(id, reward);
+    return reward;
   }
 
   // ---------- the daily case ----------
@@ -182,10 +198,10 @@ class Meta {
     const { u, cal } = this._q(id);
     const used = u.case?.day === cal.day;
     const seed = this._caseSeed(u);
-    const total = CASE_ITEMS.reduce((s, [, w]) => s + w, 0);
+    const total = this.cfg.caseItems.reduce((s, [, w]) => s + w, 0);
     return {
       available: !used, waitMs: used ? cal.dayMs : 0, hash: seedHash(seed),
-      items: CASE_ITEMS.map(([amount, w]) => ({ amount, chance: Math.round((w / total) * 10000) / 100 })),
+      items: this.cfg.caseItems.map(([amount, w]) => ({ amount, chance: Math.round((w / total) * 10000) / 100 })),
     };
   }
 
@@ -193,12 +209,13 @@ class Meta {
     const { u, q, cal } = this._q(id);
     if (u.case?.day === cal.day) throw new Error('Кейс уже відкрито сьогодні');
     const seed = this._caseSeed(u);
-    const total = CASE_ITEMS.reduce((s, [, w]) => s + w, 0);
+    const total = this.cfg.caseItems.reduce((s, [, w]) => s + w, 0);
     const r = (this.rand ? this.rand(seed) : seededRandInt(seed))(total);
     let acc = 0;
-    let index = CASE_ITEMS.length - 1;
-    for (let i = 0; i < CASE_ITEMS.length; i++) { acc += CASE_ITEMS[i][1]; if (r < acc) { index = i; break; } }
-    const amount = CASE_ITEMS[index][0];
+    const items = this.cfg.caseItems;
+    let index = items.length - 1;
+    for (let i = 0; i < items.length; i++) { acc += items[i][1]; if (r < acc) { index = i; break; } }
+    const amount = items[index][0];
     const res = { index, amount, seed, hash: seedHash(seed), roll: r };
     u.case = { day: cal.day, seed: newSeed() };       // commit the next seed right away
     q.day.cases++;
@@ -240,13 +257,13 @@ class Meta {
     const kid = (inv.kids || []).find((k) => k.id === id);
     if (kid && !kid.q) {
       kid.q = true;
-      this._refAdd(l1, REF_BONUS, id, false);
+      this._refAdd(l1, this.cfg.ref.bonus, id, false);
     }
     const wager = Math.max(0, num(entry.ante));
     if (!wager) return;
-    this._refAdd(l1, wager * REF_L1, id, true);
+    this._refAdd(l1, wager * (this.cfg.ref.l1 / 100), id, true);
     const l2 = inv.ref?.by;
-    if (l2 && this.wallet.users.has(l2)) this._refAdd(l2, wager * REF_L2, l1, true);
+    if (l2 && this.wallet.users.has(l2)) this._refAdd(l2, wager * (this.cfg.ref.l2 / 100), l1, true);
   }
 
   friends(id) {
@@ -256,19 +273,64 @@ class Meta {
     const mine = new Set((u.kids || []).map((k) => k.id));
     for (const o of this.wallet.users.values()) if (o.ref && mine.has(o.ref.by)) level2++;
     return {
-      refBalance: Math.floor(num(u.refBal)), min: REF_MIN_CLAIM, kids,
+      refBalance: Math.floor(num(u.refBal)), min: this.cfg.ref.minClaim, kids,
       stats: { invited: kids.length, active: kids.filter((k) => k.q).length, level2, total: Math.floor(num(u.refTotal)), fromBets: Math.floor(num(u.refBets)) },
-      rules: { bonus: REF_BONUS, l1: REF_L1 * 100, l2: REF_L2 * 100 },
+      rules: { bonus: this.cfg.ref.bonus, l1: this.cfg.ref.l1, l2: this.cfg.ref.l2 },
     };
   }
 
   claimRef(id) {
     const u = this.wallet.get(id);
     const amount = Math.floor(num(u.refBal));
-    if (amount < REF_MIN_CLAIM) throw new Error(`Мінімум для виведення — ${REF_MIN_CLAIM}`);
+    if (amount < this.cfg.ref.minClaim) throw new Error(`Мінімум для виведення — ${this.cfg.ref.minClaim}`);
     u.refBal = num(u.refBal) - amount;
     this.wallet.give(id, amount);
     return amount;
+  }
+
+  // ---------- economy config (admin) ----------
+  getConfig() {
+    return JSON.parse(JSON.stringify(this.cfg));
+  }
+
+  // validates a whole or partial config and applies it; throws a Ukrainian message on bad input
+  setConfig(patch) {
+    const next = this.getConfig();
+    if (patch.caseItems !== undefined) {
+      const items = patch.caseItems;
+      if (!Array.isArray(items) || items.length < 2 || items.length > 16) throw new Error('Кейс: від 2 до 16 призів');
+      const clean = items.map((it) => [Math.floor(Number(it[0])), Math.floor(Number(it[1]))]);
+      for (const [a, w] of clean) {
+        if (!(a >= 1 && a <= 100000)) throw new Error('Кейс: приз від 1 до 100 000');
+        if (!(w >= 1 && w <= 1000000)) throw new Error('Кейс: вага від 1 до 1 000 000');
+      }
+      next.caseItems = clean;
+    }
+    if (patch.questRewards !== undefined) {
+      for (const [id, v] of Object.entries(patch.questRewards || {})) {
+        if (!QUEST_BY_ID.has(id)) throw new Error('Невідоме завдання: ' + id);
+        const n = Math.floor(Number(v));
+        if (!(n >= 0 && n <= 100000)) throw new Error('Нагорода завдання від 0 до 100 000');
+        next.questRewards[id] = n;
+      }
+    }
+    if (patch.ref !== undefined) {
+      const r = patch.ref || {};
+      const pick = (k, min, max, label) => {
+        if (r[k] === undefined) return;
+        const n = Number(r[k]);
+        if (!(n >= min && n <= max)) throw new Error(`${label}: від ${min} до ${max}`);
+        next.ref[k] = n;
+      };
+      pick('bonus', 0, 100000, 'Бонус за друга');
+      pick('l1', 0, 20, 'Відсоток 1-го рівня');
+      pick('l2', 0, 20, 'Відсоток 2-го рівня');
+      pick('minClaim', 1, 1000000, 'Мінімум для виведення');
+      next.ref.bonus = Math.floor(next.ref.bonus);
+      next.ref.minClaim = Math.floor(next.ref.minClaim);
+    }
+    this.cfg = next;
+    return this.getConfig();
   }
 
   liveFeed(limit = 10) {
@@ -276,4 +338,4 @@ class Meta {
   }
 }
 
-module.exports = { Meta, QUESTS, CASE_ITEMS, calendar, REF_BONUS, REF_MIN_CLAIM };
+module.exports = { Meta, QUESTS, CASE_ITEMS, calendar, defaultConfig, REF_BONUS, REF_MIN_CLAIM };

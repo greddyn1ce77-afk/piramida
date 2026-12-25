@@ -19,6 +19,7 @@
   if (tg) {
     tg.ready();
     tg.expand();
+    try { tg.disableVerticalSwipes?.(); } catch {} // a light swipe down must scroll the page, not collapse the Mini App
     try { tg.setHeaderColor('#000000'); tg.setBackgroundColor('#000000'); tg.setBottomBarColor?.('#000000'); } catch {}
     tg.BackButton.onClick(() => leaveTable());
   }
@@ -209,7 +210,7 @@
     state.screen = screen;
     if (TABS.includes(screen)) state.tab = screen;
     $('loader').classList.toggle('hidden', screen !== 'loader');
-    for (const id of [...TABS, 'table', 'solo', 'case']) $(id).classList.toggle('hidden', screen !== id);
+    for (const id of [...TABS, 'table', 'solo', 'case', 'admin']) $(id).classList.toggle('hidden', screen !== id);
     const atTable = screen === 'table' || screen === 'solo'; // both have the top bar with a back button
     $('topbar').classList.toggle('hidden', !atTable);
     $('tabbar').classList.toggle('hidden', !TABS.includes(screen));
@@ -265,7 +266,7 @@
         $('loader').querySelector('.spinner').classList.add('hidden');
         return;
       }
-      if (e.code === 4000) return; // replaced by another tab
+      if (e.code === 4000 || e.code === 4004) return; // replaced by another tab / banned
       $('loaderText').textContent = 'Перепідключення…';
       show('loader');
       setTimeout(connect, Math.min(8000, 500 * 2 ** retry++));
@@ -281,6 +282,8 @@
       case 'hello':
         state.user = m.user;
         state.devMode = m.devMode;
+        state.isAdmin = !!m.isAdmin;
+        $('adminOpen').classList.toggle('hidden', !state.isAdmin);
         break;
       case 'chatLog':
         state.chat = m.log || [];
@@ -307,7 +310,7 @@
         if (state.soloOpen) {
           // after a reconnect go back to the solo game and ask for its state again
           if (state.screen === 'loader') { show('solo'); window.PiramidaSolo?.resync(); }
-        } else if (!TABS.includes(state.screen) && state.screen !== 'case') show(state.tab);
+        } else if (!TABS.includes(state.screen) && state.screen !== 'case' && state.screen !== 'admin') show(state.tab);
         if (state.startCode) {
           send({ t: 'joinCode', code: state.startCode });
           state.startCode = null;
@@ -331,6 +334,15 @@
         if (m.balance != null && m.t !== 'caseResult') setBalance(m.balance); // the case shows its balance after the reel stops
         window.PiramidaMeta?.onMessage(m);
         break;
+      case 'admin':
+        window.PiramidaAdmin?.onMessage(m);
+        break;
+      case 'banned':
+        state.banned = true;
+        $('loaderText').textContent = 'Акаунт заблоковано' + (m.reason ? `: ${m.reason}` : '.');
+        $('loader').querySelector('.spinner').classList.add('hidden');
+        show('loader');
+        break;
       case 'error':
         toast(m.message);
         haptic('error');
@@ -339,6 +351,26 @@
   }
 
   // ---------- lobby ----------
+  // announcement from the admin panel + games switched off for maintenance
+  const annSeen = () => { try { return Number(localStorage.getItem('piramida_ann_closed')) || 0; } catch { return 0; } };
+  function renderLobbyExtras(l) {
+    const a = l.ann;
+    $('annBar').classList.toggle('hidden', !a || annSeen() === a.ts);
+    if (a) { $('annText').textContent = a.text; state.annTs = a.ts; }
+    const off = new Set(l.maint || []);
+    document.querySelectorAll('.tile[data-solo], .tile[data-game]').forEach((el) => {
+      el.classList.toggle('maint', off.has(el.dataset.solo || el.dataset.game));
+    });
+  }
+  $('annClose').addEventListener('click', () => {
+    try { localStorage.setItem('piramida_ann_closed', String(state.annTs || 0)); } catch {}
+    $('annBar').classList.add('hidden');
+  });
+  // a tile of a game that is down: say so instead of opening it
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('.tile.maint')) { e.stopPropagation(); e.preventDefault(); toast('Ця гра на технічному обслуговуванні'); }
+  }, true);
+
   function seatDots(n, max) {
     return `<span class="dots">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
   }
@@ -374,6 +406,7 @@
         <button class="btn gold sm" data-join="${t.id}" ${l.balance < t.ante * 2 ? 'disabled' : ''}>Сісти</button>
       </div>`).join('');
     window.PiramidaMeta?.renderHome(l.meta);
+    renderLobbyExtras(l);
     renderBonus($('bonusBtn'), $('bonusNote'));
     $('bonusLine').classList.toggle('hidden', $('bonusBtn').classList.contains('hidden') && $('bonusNote').classList.contains('hidden'));
   }

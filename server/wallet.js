@@ -27,7 +27,7 @@ class Wallet {
 
   get(id) {
     if (!this.users.has(id)) {
-      this.users.set(id, { balance: START_BALANCE, lastBonus: 0 });
+      this.users.set(id, { balance: START_BALANCE, lastBonus: 0, created: Date.now() });
       this._save();
     }
     return this.users.get(id);

@@ -15,6 +15,7 @@ const { BlackjackTable } = require('./blackjack-table');
 const { PokerTable } = require('./poker-table');
 const { SoloHub, GAMES: SOLO_GAMES, PIT_GAMES } = require('./solo');
 const { Meta } = require('./meta');
+const { Admin } = require('./admin');
 
 const PORT = Number(process.env.PORT) || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
@@ -36,6 +37,31 @@ if (!BOT_TOKEN && !DEV_MODE) {
 const wallet = new Wallet(path.join(DATA_DIR, 'wallet.json'));
 const meta = new Meta({ wallet }); // tasks, daily case, referrals, LIVE strip (listens to wallet.recordHand)
 const clients = new Map(); // userId -> { ws, user, tableId }
+
+// Telegram Bot API: the admin broadcast only. A user that never pressed Start (or blocked the bot) gets { blocked: true }.
+async function tgSend(chatId, text) {
+  if (!BOT_TOKEN) return { ok: false, error: 'BOT_TOKEN не задано' };
+  const body = { chat_id: chatId, text, disable_web_page_preview: true };
+  const link = botUsername ? inviteLinkFor('') : null;
+  if (link) body.reply_markup = { inline_keyboard: [[{ text: '🎮 Грати', url: link.replace(/\?startapp=$/, '') }]] };
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const j = await r.json();
+    if (j.ok) return { ok: true };
+    return { ok: false, blocked: j.error_code === 403 || /chat not found|user is deactivated/i.test(j.description || ''), retry: j.parameters?.retry_after, error: j.description };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+}
+
+// the admin panel: ADMIN_IDS="728154755,123456" (Telegram ids, comma separated)
+const admin = new Admin({ wallet, meta, file: path.join(DATA_DIR, 'admin.json'), adminIds: process.env.ADMIN_IDS, tgSend });
+{ // statistics ride on the same hook as the tasks
+  const prev = wallet.onHand;
+  wallet.onHand = (id, entry) => { if (prev) prev(id, entry); admin.onHand(id, entry); };
+}
 
 const TABLE_DEFS = [
   { id: 'seka10', game: 'seka', name: 'Новачки', ante: 10 },
@@ -90,6 +116,8 @@ function lobbyPayload(userId) {
     stats: wallet.stats(userId),
     prefs: wallet.prefs(userId),
     meta: { ready: meta.readyCount(userId), caseReady: meta.caseStatus(userId).available, live: meta.liveFeed(10) },
+    ann: admin.publicAnnouncement(),
+    maint: admin.maintList(),
     tables: [...tables.values()].filter((t) => !t.isPrivate).map((t) => t.summary()),
   };
 }
@@ -160,6 +188,7 @@ setInterval(() => {
 }, 60 * 1000).unref();
 
 function joinTable(c, t) {
+  if (admin.isDown(t.game) && !t.seatOf(c.user.id)) throw new Error('Ця гра на технічному обслуговуванні. Спробуйте пізніше.');
   if (c.tableId && c.tableId !== t.id) leaveTable(c);
   t.join(c.user);
   c.tableId = t.id;
@@ -182,6 +211,7 @@ function leaveTable(c) {
 
 function handleSolo(c, msg) {
   const id = c.user.id;
+  if (admin.isDown(msg.game) && msg.op !== 'leave') throw new Error('Ця гра на технічному обслуговуванні. Спробуйте пізніше.');
   if (c.tableId) leaveTable(c); // solo games and a seat at a table don't mix
   if (msg.game === 'rocket') return void solo.rocketOp(id, c.user.name, msg);
   if (msg.op === 'state' && SOLO_GAMES[msg.game]) return send(c.ws, solo.snapshot(id));
@@ -203,8 +233,118 @@ function handleSolo(c, msg) {
   }
 }
 
+function pushLobbies() {
+  for (const c of clients.values()) if (!c.tableId) send(c.ws, lobbyPayload(c.user.id));
+}
+
+// throw a player out: seat, solo round, socket. Used by bans.
+function kick(userId, msg) {
+  const c = clients.get(userId);
+  if (!c) return;
+  leaveTable(c);
+  solo.release(userId);
+  send(c.ws, msg);
+  clients.delete(userId);
+  clearTimeout(c.dropTimer);
+  c.ws.close(4004, 'banned');
+}
+
+function tableInfo(t) {
+  return {
+    id: t.id, game: t.game, name: t.name, ante: t.ante, private: !!t.isPrivate, code: t.code || null, phase: t.phase || null,
+    seats: t.seats.map((s) => ({ id: s.id, name: s.name, bot: !!s.isBot, stack: Math.round(s.stack || 0) })),
+  };
+}
+
+function handleAdmin(c, msg) {
+  const me = c.user.id;
+  const reply = (op, data = {}) => send(c.ws, { t: 'admin', op, ...data });
+  const playerView = (id) => admin.player(id, clients.has(id));
+  switch (msg.op) {
+    case 'overview':
+      return reply('overview', admin.overview(clients.size));
+    case 'players':
+      return reply('players', admin.search(msg.q));
+    case 'player':
+      return reply('player', playerView(String(msg.id)));
+    case 'adjust': {
+      const id = String(msg.id);
+      const r = admin.adjust(me, id, msg.amount, msg.reason);
+      const target = clients.get(id);
+      if (target && !target.tableId) send(target.ws, lobbyPayload(id));
+      return reply('player', { ...playerView(id), done: `${r.amount > 0 ? '+' : ''}${r.amount}` });
+    }
+    case 'ban': {
+      const id = String(msg.id);
+      admin.ban(me, id, msg.reason);
+      kick(id, { t: 'banned', reason: admin.isBanned(id)?.reason || '' });
+      return reply('player', { ...playerView(id), done: 'Забанено' });
+    }
+    case 'unban': {
+      const id = String(msg.id);
+      admin.unban(me, id);
+      return reply('player', { ...playerView(id), done: 'Розбанено' });
+    }
+    case 'tables':
+      return reply('tables', {
+        tables: [...tables.values()].filter((t) => t.humans.length > 0 || t.isPrivate).map(tableInfo)
+          .concat([...tables.values()].filter((t) => !t.isPrivate && t.humans.length === 0).map(tableInfo)),
+        games: admin.games(),
+      });
+    case 'closeTable': {
+      const t = tables.get(String(msg.id));
+      if (!t) throw new Error('Стіл не знайдено');
+      for (const s of t.humans) {
+        const pc = clients.get(s.id);
+        if (pc && pc.tableId === t.id) {
+          leaveTable(pc);
+          send(pc.ws, { t: 'error', message: 'Стіл закрито адміністратором' });
+          send(pc.ws, lobbyPayload(s.id));
+        } else t.leave(s.id);
+      }
+      if (t.isPrivate) { t.destroy(); tables.delete(t.id); }
+      admin.log(me, 'close_table', null, { table: t.id, name: t.name });
+      return handleAdmin(c, { op: 'tables' });
+    }
+    case 'maint':
+      admin.setMaint(me, String(msg.game), !!msg.on);
+      pushLobbies();
+      return handleAdmin(c, { op: 'tables' });
+    case 'economy':
+      return reply('economy', admin.economy());
+    case 'setEconomy':
+      admin.setEconomy(me, msg.patch);
+      return reply('economy', { ...admin.economy(), done: 'Збережено' });
+    case 'resetEconomy':
+      admin.resetEconomy(me);
+      return reply('economy', { ...admin.economy(), done: 'Скинуто до стандартних' });
+    case 'announcement':
+      return reply('announcement', { ann: admin.announcement() });
+    case 'setAnnouncement':
+      admin.setAnnouncement(me, msg.text, !!msg.on);
+      pushLobbies();
+      return reply('announcement', { ann: admin.announcement(), done: msg.on ? 'Оголошення показано гравцям' : 'Оголошення вимкнено' });
+    case 'bcPreview':
+      return reply('bcPreview', { ...admin.bcPreview(msg.text), status: admin.bcStatus() });
+    case 'bcTest':
+      return admin.bcTest(me, msg.text).then(() => reply('bcTested')).catch((e) => send(c.ws, { t: 'error', message: e.message }));
+    case 'bcSend':
+      return reply('bcStatus', { status: admin.bcStart(me, msg.text, msg.confirm) });
+    case 'bcStatus':
+      return reply('bcStatus', { status: admin.bcStatus() });
+    case 'log':
+      return reply('log', { items: admin.logList(100) });
+    default:
+      throw new Error('unknown message');
+  }
+}
+
 function handle(c, msg) {
+  if (admin.isBanned(c.user.id)) throw new Error('Акаунт заблоковано');
   switch (msg.t) {
+    case 'admin':
+      if (!admin.isAdmin(c.user.id)) throw new Error('Немає доступу');
+      return handleAdmin(c, msg);
     case 'lobby':
       return send(c.ws, lobbyPayload(c.user.id));
     case 'join': {
@@ -280,6 +420,7 @@ const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8')
   .replace('src="pit.js"', `src="pit.js?v=${BUILD}"`)
   .replace('src="rocket.js"', `src="rocket.js?v=${BUILD}"`)
   .replace('src="meta.js"', `src="meta.js?v=${BUILD}"`)
+  .replace('src="admin.js"', `src="admin.js?v=${BUILD}"`)
   .replace('src="piramida-motion.js"', `src="piramida-motion.js?v=${BUILD}"`);
 const sendIndex = (_req, res) => {
   res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -316,10 +457,16 @@ wss.on('connection', (ws) => {
         return ws.close(4003, 'unauthorized');
       }
       clearTimeout(authTimeout);
+      const ban = admin.isBanned(user.id);
+      if (ban) {
+        send(ws, { t: 'banned', reason: ban.reason || '' });
+        return ws.close(4004, 'banned');
+      }
       const isNew = !wallet.users.has(user.id);
       wallet.get(user.id);
       wallet.setName(user.id, user.name);
       if (isNew && msg.ref) meta.attach(user.id, String(msg.ref).replace(/^r_/, '')); // opened through an invite link
+      if (isNew) admin.onNew(user.id); else admin.touch(user.id);
       const prev = clients.get(user.id);
       if (prev) {
         // same user opened the app again: take over the session, keep the seat
@@ -331,7 +478,7 @@ wss.on('connection', (ws) => {
         c = { ws, user, tableId: null };
       }
       clients.set(user.id, c);
-      send(ws, { t: 'hello', user, devMode: DEV_MODE });
+      send(ws, { t: 'hello', user, devMode: DEV_MODE, isAdmin: admin.isAdmin(user.id) });
       if ((Number(msg.v) || 0) < MIN_CLIENT_VERSION) {
         // a cached old client: it can't show blind cards etc. — ask to reopen
         send(ws, { t: 'error', message: 'Вийшла нова версія гри. Закрийте її повністю і відкрийте знову.' });
@@ -398,4 +545,6 @@ loadBotUsername();
 
 server.listen(PORT, () => console.log(`Piramida server on :${PORT}${DEV_MODE ? ' (DEV_MODE)' : ''}`));
 
-module.exports = { server, tables, wallet, solo, meta };
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { try { admin.flush(); } catch { /* best effort */ } process.exit(0); });
+
+module.exports = { server, tables, wallet, solo, meta, admin };

@@ -60,6 +60,8 @@
         <span id="bonusNote" class="muted xs hidden"></span>
       </div>
 
+      <div class="ann hidden" id="annBar"><span class="ann-ico">📢</span><span id="annText"></span><button class="icon-btn" id="annClose" aria-label="Закрити">✕</button></div>
+
       <section class="banners" id="banners">
         <button class="banner b-case" data-go="case">
           <span class="bn-tag hidden" id="bnCaseTag">Готово</span>
@@ -288,6 +290,25 @@
       </div>
     </main>
 
+    <!-- ADMIN (only for ADMIN_IDS) -->
+    <main id="admin" class="screen hidden">
+      <div class="case-head">
+        <button class="icon-btn" id="adminBack" aria-label="Назад"><svg><use href="#i-back"/></svg></button>
+        <b>Адмін-панель</b>
+        <span></span>
+      </div>
+      <div class="adm-tabs" id="admTabs">
+        <button data-adm="overview" class="on">Огляд</button>
+        <button data-adm="players">Гравці</button>
+        <button data-adm="tables">Столи й ігри</button>
+        <button data-adm="economy">Економіка</button>
+        <button data-adm="ann">Оголошення</button>
+        <button data-adm="bc">Розсилка</button>
+        <button data-adm="log">Журнал</button>
+      </div>
+      <div id="admBody"></div>
+    </main>
+
     <!-- TASKS -->
     <main id="quests" class="screen tabbed hidden">
       <h1 class="h-page">Завдання</h1>
@@ -364,6 +385,7 @@
         <b class="js-balance">—</b>
       </div>
       <div class="stats-grid" id="profStats"></div>
+      <button id="adminOpen" class="btn dark block hidden">Адмін-панель</button>
       <button id="profBonusBtn" class="btn gold block hidden">Отримати бонус</button>
       <p id="profBonusNote" class="muted xs center-t hidden"></p>
 
@@ -882,5 +904,6 @@
   <script src="rocket.js"></script>
   <script src="piramida-motion.js"></script>
   <script src="meta.js"></script>
+  <script src="admin.js"></script>
 </body>
 </html>
