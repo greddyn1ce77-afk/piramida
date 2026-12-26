@@ -22,6 +22,16 @@
     try { tg.disableVerticalSwipes?.(); } catch {} // a light swipe down must scroll the page, not collapse the Mini App
     try { tg.setHeaderColor('#000000'); tg.setBackgroundColor('#000000'); tg.setBottomBarColor?.('#000000'); } catch {}
     tg.BackButton.onClick(() => leaveTable());
+    // full screen on phones (Bot API 8.0+). In full screen Telegram draws its own buttons over the top of the page,
+    // so the app keeps clear of the status bar and those buttons via --safe-top.
+    const insets = () => {
+      const a = tg.safeAreaInset || {}, c = tg.contentSafeAreaInset || {};
+      const top = tg.isFullscreen ? (a.top || 0) + (c.top || 0) : 0;
+      document.documentElement.style.setProperty('--safe-top', `${top}px`);
+    };
+    for (const ev of ['safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged']) { try { tg.onEvent(ev, insets); } catch {} }
+    if (tg.requestFullscreen && (tg.platform === 'ios' || tg.platform === 'android')) { try { tg.requestFullscreen(); } catch {} }
+    insets();
   }
   const haptic = (kind) => { try { tg?.HapticFeedback?.notificationOccurred(kind); } catch {} };
   const tap = () => { try { tg?.HapticFeedback?.impactOccurred('light'); } catch {} };

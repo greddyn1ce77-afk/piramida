@@ -50,7 +50,7 @@ button { font: inherit; color: inherit; }
 code { font-size: 10px; word-break: break-all; color: var(--text); }
 b { font-weight: 700; }
 
-#app { max-width: 520px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+#app { max-width: 520px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; padding-top: var(--safe-top, 0px); box-sizing: border-box; }
 .screen { flex: 1; padding: 16px 18px 24px; display: flex; flex-direction: column; }
 .screen.tabbed { padding-bottom: calc(var(--tabbar-h) + 28px + env(safe-area-inset-bottom)); }
 
