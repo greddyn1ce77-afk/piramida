@@ -47,14 +47,23 @@
 
     <!-- LOBBY -->
     <main id="lobby" class="screen tabbed hidden">
-      <div class="logo-wrap"><div class="logo" role="img" aria-label="PIRAMIDA"></div></div>
-
-      <div class="balance-pill">
-        <span class="bp-label">Демо-баланс</span>
-        <span class="bp-sep"></span>
-        <span class="chip lg"></span>
-        <b class="js-balance">—</b>
-      </div>
+      <section class="pf-hero">
+        <div class="pf-logo"><div class="logo" role="img" aria-label="PIRAMIDA"></div></div>
+        <div class="pf-card">
+          <div class="pf-row">
+            <div class="pf-ava" id="heroAva"></div>
+            <div class="pf-who">
+              <div class="pf-name" id="heroName"></div>
+              <div class="rank-line"><span class="rank-badge"><svg class="rk-gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 9 12 22 3 9Z" fill="currentColor"/><path d="M3 9h18M8 9l4-7 4 7M8 9l4 13 4-13" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1"/></svg><b class="js-rank-name">Новачок</b></span><span class="xp-text js-xp-text"></span></div>
+              <div class="xp-bar"><i class="js-xp-fill"></i></div>
+            </div>
+          </div>
+          <div class="pf-bal">
+            <span class="hb-label">Демо-баланс</span>
+            <div class="hb-num"><span class="chip lg"></span><b class="js-balance">—</b></div>
+          </div>
+        </div>
+      </section>
       <div class="bonus-line hidden" id="bonusLine">
         <button id="bonusBtn" class="btn gold sm hidden">Отримати бонус</button>
         <span id="bonusNote" class="muted xs hidden"></span>
@@ -163,7 +172,7 @@
         </button>
       </div>
 
-      <section class="hero-card" id="hero">
+      <section class="pf-card" id="hero">
         <div class="hero-text">
           <h2 id="heroTitle">Сєка</h2>
           <p class="hero-meta" id="heroMeta">3 карти · до 6 гравців</p>
@@ -371,19 +380,25 @@
 
     <!-- PROFILE -->
     <main id="profile" class="screen tabbed hidden">
-      <div class="prof-head">
-        <div class="prof-ava" id="profAva"></div>
-        <div>
-          <div class="prof-name" id="profName"></div>
-          <div class="muted xs">Демо-рахунок · гра на ігрові фішки</div>
+      <section class="pf-card prof-card">
+        <div class="pf-row">
+          <div class="pf-ava big" id="profAva"></div>
+          <div class="pf-who">
+            <div class="pf-name" id="profName"></div>
+            <div class="rank-line"><span class="rank-badge"><svg class="rk-gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 9 12 22 3 9Z" fill="currentColor"/><path d="M3 9h18M8 9l4-7 4 7M8 9l4 13 4-13" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1"/></svg><b class="js-rank-name">Новачок</b></span></div>
+            <div class="muted xs">Демо-рахунок · гра на ігрові фішки</div>
+          </div>
         </div>
-      </div>
-      <div class="balance-pill">
-        <span class="bp-label">Демо-баланс</span>
-        <span class="bp-sep"></span>
-        <span class="chip lg"></span>
-        <b class="js-balance">—</b>
-      </div>
+        <div class="xp-block">
+          <div class="xp-bar"><i class="js-xp-fill"></i></div>
+          <div class="xp-meta"><span class="js-xp-text"></span><span class="js-xp-next"></span></div>
+        </div>
+        <div class="rank-ladder" id="rankLadder"></div>
+        <div class="pf-bal">
+          <span class="hb-label">Демо-баланс</span>
+          <div class="hb-num"><span class="chip lg"></span><b class="js-balance">—</b></div>
+        </div>
+      </section>
       <div class="stats-grid" id="profStats"></div>
       <button id="adminOpen" class="btn dark block hidden">Адмін-панель</button>
       <button id="profBonusBtn" class="btn gold block hidden">Отримати бонус</button>
@@ -895,6 +910,7 @@
     </div>
 
     <div class="loader" id="loader">
+      <div class="splash-glow"></div>
       <div class="loader-logo"></div>
       <div class="spinner"></div>
       <p id="loaderText">Підключення…</p>
@@ -907,6 +923,7 @@
   <script src="rocket.js"></script>
   <script src="piramida-motion.js"></script>
   <script src="meta.js"></script>
+  <script src="fx.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>

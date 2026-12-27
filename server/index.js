@@ -17,6 +17,7 @@ const { SoloHub, GAMES: SOLO_GAMES, PIT_GAMES } = require('./solo');
 const { Meta } = require('./meta');
 const { Admin } = require('./admin');
 const { cleanPhoto } = require('./auth');
+const { xpOf, rankOf } = require('./rank');
 
 const PORT = Number(process.env.PORT) || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
@@ -115,6 +116,7 @@ function lobbyPayload(userId) {
     balance: wallet.balance(userId),
     bonus: wallet.bonusStatus(userId),
     stats: wallet.stats(userId),
+    rank: rankOf(xpOf(wallet.users.get(userId))),
     prefs: wallet.prefs(userId),
     meta: { ready: meta.readyCount(userId), caseReady: meta.caseStatus(userId).available, live: meta.liveFeed(10) },
     ann: admin.publicAnnouncement(),
@@ -134,8 +136,15 @@ function avatarsAt(t) {
   return av;
 }
 
+// rank level of every human at the table (bots have none: the frame is only for real players)
+function ranksAt(t) {
+  const lv = {};
+  for (const s of t.seats) if (!s.isBot) lv[s.id] = rankOf(xpOf(wallet.users.get(s.id))).lv;
+  return lv;
+}
+
 function tableMsg(t, userId) {
-  return { t: 'table', table: t.view(userId), balance: wallet.balance(userId), av: avatarsAt(t) };
+  return { t: 'table', table: t.view(userId), balance: wallet.balance(userId), av: avatarsAt(t), lv: ranksAt(t) };
 }
 
 function broadcastTable(table) {
@@ -437,6 +446,7 @@ const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8')
   .replace('src="rocket.js"', `src="rocket.js?v=${BUILD}"`)
   .replace('src="meta.js"', `src="meta.js?v=${BUILD}"`)
   .replace('src="admin.js"', `src="admin.js?v=${BUILD}"`)
+  .replace('src="fx.js"', `src="fx.js?v=${BUILD}"`)
   .replace('src="piramida-motion.js"', `src="piramida-motion.js?v=${BUILD}"`);
 const sendIndex = (_req, res) => {
   res.set('Cache-Control', 'no-cache, no-store, must-revalidate');

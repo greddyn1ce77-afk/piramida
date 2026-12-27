@@ -76,6 +76,7 @@ class Wallet {
     st.hands++;
     if (entry.delta > 0) st.wins++;
     if (entry.delta > st.best) st.best = entry.delta;
+    u.turn = (u.turn || 0) + Math.max(0, Number(entry.ante) || 0);   // wagered chips → XP (see rank.js)
     this._save();
     if (this.onHand) { try { this.onHand(id, entry); } catch (e) { console.error('onHand failed', e.message); } } // tasks, referrals, LIVE
   }

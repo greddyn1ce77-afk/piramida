@@ -226,3 +226,19 @@ test('avatars: only plain https photo links are kept, the wallet stores and clea
   wallet.setPhoto('a', null);                                        // the player hid the picture in Telegram
   assert.equal(wallet.get('a').photo, undefined);
 });
+
+test('ranks: XP is hands + wagered/100, ten ranks, cosmetic only', () => {
+  const { RANKS, xpOf, rankOf } = require('../server/rank');
+  assert.equal(RANKS.length, 10);
+  assert.deepEqual([rankOf(0).lv, rankOf(49).lv, rankOf(50).lv, rankOf(29999).lv, rankOf(30000).lv], [1, 1, 2, 9, 10]);
+  const r = rankOf(120);
+  assert.deepEqual([r.name, r.nextName, r.from, r.next, r.pct], ['Гравець', 'Азартний', 50, 150, 70]);
+  assert.equal(rankOf(99999).pct, 100);
+  assert.equal(rankOf(99999).next, null);
+  const { wallet, hand } = setup();
+  wallet.get('a');
+  hand('a', -10, 'slots', 250);
+  hand('a', 40, 'slots', 250);
+  assert.equal(xpOf(wallet.get('a')), 2 + 5);                          // 2 hands + 500 chips wagered
+  assert.equal(wallet.balance('a'), 1000);                               // ranking up never pays chips
+});

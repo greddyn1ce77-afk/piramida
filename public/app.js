@@ -48,8 +48,43 @@
   const avaInner = (s) => {
     const letter = esc((s.name || '?').replace('Бот ', '')[0]);
     const url = avatarUrl(s.id, s.name);
-    return url ? `${letter}<img class="ava-img" src="${esc(url)}" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">` : letter;
+    const lv = !s.isBot && !BOT_AV[s.name] && state.ranks && state.ranks[s.id];
+    const ring = lv ? `<i class="rk-ring rk${lv}"></i>` : '';
+    return ring + (url ? `${letter}<img class="ava-img" src="${esc(url)}" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">` : letter);
   };
+  const ownPhoto = () => state.user?.photo || tg?.initDataUnsafe?.user?.photo_url || null;
+  // a round avatar: the letter underneath, the Telegram photo on top when there is one
+  function setAva(el, name, url) {
+    const key = `${url}|${name}`;
+    if (el.dataset.k === key) return;
+    el.dataset.k = key;
+    el.innerHTML = `<span>${esc((name || '?').trim()[0]?.toUpperCase() || '?')}</span>${url ? `<img class="ava-img" src="${esc(url)}" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">` : ''}`;
+  }
+
+  // ---------- rank: badge, XP bar, avatar frames ----------
+  const RANK_NAMES = ['Новачок', 'Гравець', 'Азартний', 'Знавець', 'Майстер', 'Профі', 'Експерт', 'Магнат', 'Легенда', 'Фараон'];
+  function renderRank(r) {
+    if (!r) return;
+    const prev = state.rank;
+    state.rank = r;
+    const name = state.user?.name || tg?.initDataUnsafe?.user?.first_name || 'Гравець';
+    $('heroName').textContent = name;
+    setAva($('heroAva'), name, ownPhoto());
+    for (const el of document.querySelectorAll('.pf-ava, .rank-badge, .me-ava')) {
+      el.className = el.className.replace(/\brk\d+\b/g, '').trim() + ` rk${r.lv}`;
+    }
+    document.querySelectorAll('.js-rank-name').forEach((el) => { el.textContent = r.name; });
+    document.querySelectorAll('.js-xp-fill').forEach((el) => { el.style.width = `${Math.max(4, r.pct)}%`; });
+    document.querySelectorAll('.js-xp-text').forEach((el) => { el.textContent = `${fmt(r.xp)} XP`; });
+    document.querySelectorAll('.js-xp-next').forEach((el) => { el.textContent = r.next == null ? 'Найвищий ранг' : `до «${r.nextName}» ще ${fmt(r.next - r.xp)} XP`; });
+    $('rankLadder').innerHTML = RANK_NAMES.map((n, i) => `<span class="rl rk${i + 1} ${i + 1 < r.lv ? 'done' : i + 1 === r.lv ? 'now' : ''}" title="${esc(n)}"><svg viewBox="0 0 24 24"><path d="M12 2 21 9 12 22 3 9Z" fill="currentColor"/></svg></span>`).join('');
+    if (prev && r.lv > prev.lv) {   // ranked up while playing
+      toast(`Новий ранг: «${r.name}»!`);
+      haptic('success');
+      window.PiramidaFx?.burst(document.querySelector('#lobby:not(.hidden) .pf-ava, #profile:not(.hidden) .pf-ava') || document.body, 36);
+    }
+  }
+
   function renderMeAva() {
     const name = state.user?.name || '';
     const url = (state.avatars && state.avatars[state.table?.meId]) || tg?.initDataUnsafe?.user?.photo_url || null;
@@ -326,6 +361,7 @@
       case 'lobby':
         state.lobby = m;
         state.table = null;
+        window.PiramidaFx?.onTable(null);
         state.chat = [];
         closeChat();
         setBalance(m.balance);
@@ -336,6 +372,7 @@
         }
         renderLobby();
         renderProfile();
+        renderRank(m.rank);
         renderLook();
         if (state.soloOpen) {
           // after a reconnect go back to the solo game and ask for its state again
@@ -349,11 +386,13 @@
       case 'table':
         state.clockOffset = m.table.serverNow - Date.now();
         state.avatars = { ...state.avatars, ...(m.av || {}) };
+        state.ranks = { ...state.ranks, ...(m.lv || {}) };
         state.table = m.table;
         renderMeAva();
         if (m.balance != null) setBalance(m.balance);
         renderTable();
         show('table');
+        window.PiramidaFx?.onTable(state.table);
         break;
       case 'history':
         state.history = m;
@@ -521,10 +560,7 @@
   function renderProfile() {
     const name = state.user?.name || tg?.initDataUnsafe?.user?.first_name || 'Гравець';
     $('profName').textContent = name;
-    const photo = tg?.initDataUnsafe?.user?.photo_url;
-    const ava = $('profAva');
-    if (photo) { ava.style.backgroundImage = `url("${photo.replace(/"/g, '')}")`; ava.textContent = ''; }
-    else ava.textContent = name.trim()[0]?.toUpperCase() || '?';
+    setAva($('profAva'), name, ownPhoto());
     const st = statTiles(state.lobby?.stats || { hands: 0, wins: 0, best: 0 });
     $('profStats').innerHTML = `
       <div class="stat"><div class="v">${st.hands}</div><div class="k">Зіграно роздач</div></div>
