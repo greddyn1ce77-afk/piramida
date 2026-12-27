@@ -145,8 +145,9 @@ const tables = new Map(
     ...(process.env.BOT_FAST ? { botDelayMs: [150, 300] } : {}) })]), // BOT_FAST: quick bots for UI tests
 );
 
+const STARS_ANTES = { 10: 1, 50: 10, 200: 50 };
 for (const d of TABLE_DEFS) {
-  const t = new GAMES[d.game]({ ...d, id: `${d.id}_s`, wallet: stars, onChange: broadcastTable, onChat: broadcastChat,
+  const t = new GAMES[d.game]({ ...d, ante: STARS_ANTES[d.ante], id: `${d.id}_s`, wallet: stars, onChange: broadcastTable, onChat: broadcastChat,
     ...(process.env.BOT_FAST ? { botDelayMs: [150, 300] } : {}) });
   t.cur = 'stars';
   tables.set(t.id, t);
@@ -160,7 +161,9 @@ const soloEmit = (userId, msg) => {
   return true;
 };
 const solo = new SoloHub({ wallet, emit: soloEmit });
-const soloStars = new SoloHub({ wallet: stars, emit: soloEmit });
+// ⭐ mode: lower stakes for the test (bets 1–500 ⭐, table antes 1 / 10 / 50)
+const STARS_BETS = { min: 1, max: 500 };
+const soloStars = new SoloHub({ wallet: stars, emit: soloEmit, betMin: STARS_BETS.min, betMax: STARS_BETS.max });
 const soloOf = (c) => (c.mode === 'stars' ? soloStars : solo);
 
 function send(ws, msg) {

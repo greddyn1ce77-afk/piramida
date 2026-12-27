@@ -17,7 +17,9 @@ const PUSH_MS = 200;       // list updates are batched
 const round2 = (x) => Math.round(x * 100) / 100;
 
 class RocketRoom {
-  constructor({ wallet, emit, settle, now = () => Date.now(), betMs = BET_MS, pauseMs = PAUSE_MS }) {
+  constructor({ wallet, emit, settle, now = () => Date.now(), betMs = BET_MS, pauseMs = PAUSE_MS, betMin = BET_MIN, betMax = BET_MAX }) {
+    this.betMin = betMin;
+    this.betMax = betMax;
     this.wallet = wallet;
     this.emit = emit;       // (userId, message) => false when offline
     this.settle = settle;   // (amount, seed) => whole chips, stochastic rounding
@@ -106,7 +108,7 @@ class RocketRoom {
     if (!r || r.phase !== 'bet' || this.now() >= r.betEnd) throw new Error('Ставки на цей політ уже закриті');
     if (r.bets.has(id)) throw new Error('Ви вже зробили ставку на цей політ');
     bet = Number(bet);
-    if (!Number.isInteger(bet) || bet < BET_MIN || bet > BET_MAX) throw new Error(`Ставка: від ${BET_MIN} до ${BET_MAX}`);
+    if (!Number.isInteger(bet) || bet < this.betMin || bet > this.betMax) throw new Error(`Ставка: від ${this.betMin} до ${this.betMax}`);
     if (auto != null && auto !== '') {
       auto = round2(Number(auto));
       if (!(auto >= crash.MIN_CASHOUT && auto <= crash.MAX_CRASH)) throw new Error(`Авто-вивід: від ${crash.MIN_CASHOUT} до ${crash.MAX_CRASH}`);
@@ -172,7 +174,7 @@ class RocketRoom {
   }
 
   _state(id) {
-    return { balance: this.wallet.balance(id), bounds: { min: BET_MIN, max: BET_MAX }, hist: this.hist,
+    return { balance: this.wallet.balance(id), bounds: { min: this.betMin, max: this.betMax }, hist: this.hist,
       round: this._roundView(), bets: this._list(id), mine: this._mine(id), players: this.subs.size };
   }
 

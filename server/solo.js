@@ -40,12 +40,14 @@ function settle(amount, seed) {
 const round2 = (x) => Math.round(x * 100) / 100;
 
 class SoloHub {
-  constructor({ wallet, emit, now = () => Date.now() }) {
+  constructor({ wallet, emit, now = () => Date.now(), betMin = BET_MIN, betMax = BET_MAX }) {
+    this.betMin = betMin;     // the ⭐ hub has its own, lower limits
+    this.betMax = betMax;
     this.wallet = wallet;
     this.emit = emit;       // (userId, message) => false when the player is offline
     this.now = now;
     this.users = new Map();
-    this.rocket = new RocketRoom({ wallet, emit, settle, now });
+    this.rocket = new RocketRoom({ wallet, emit, settle, now, betMin, betMax });
   }
 
   _u(id) {
@@ -66,7 +68,7 @@ class SoloHub {
 
   _take(id, bet) {
     bet = Number(bet);
-    if (!Number.isInteger(bet) || bet < BET_MIN || bet > BET_MAX) throw new Error(`Ставка: від ${BET_MIN} до ${BET_MAX}`);
+    if (!Number.isInteger(bet) || bet < this.betMin || bet > this.betMax) throw new Error(`Ставка: від ${this.betMin} до ${this.betMax}`);
     if (this.wallet.balance(id) < bet) throw new Error('Недостатньо фішок');
     this.wallet.guard?.(id);   // daily limits / pause
     this.wallet.take(id, bet, 'solo_bet');
@@ -88,7 +90,7 @@ class SoloHub {
   snapshot(id) {
     const u = this._u(id);
     return {
-      t: 'solo', ev: 'state', bounds: { min: BET_MIN, max: BET_MAX },
+      t: 'solo', ev: 'state', bounds: { min: this.betMin, max: this.betMax },
       commits: Object.fromEntries(Object.keys(GAMES).map((g) => [g, u.seeds[g].hash])),
       recent: u.recent,
       plinkoTables: plinko.TABLES,
@@ -330,7 +332,7 @@ class SoloHub {
 
   rouletteBet(id, { bets }) {
     const u = this._u(id);
-    const v = pit.rouletteBets(bets, BET_MIN, BET_MAX);
+    const v = pit.rouletteBets(bets, this.betMin, this.betMax);
     this._gap(u);
     const r = this._round(id, u, 'roulette', v.total);
     const n = pit.rouletteSpin(r.seed);

@@ -100,3 +100,18 @@ test('admin ⭐ adjustment goes through the confirmation and hits only ⭐', () 
   assert.equal(wallet.balance('tg1'), 1000);
   assert.equal(admin.player('tg1', false).stars, 250);
 });
+
+test('the ⭐ solo hub has its own bet bounds (1–500) and demo keeps 10–5000', () => {
+  const { wallet, stars } = setup();
+  wallet.get('a');
+  stars.give('a', 2000, 'admin');
+  const lo = new SoloHub({ wallet: stars, emit: () => true, betMin: 1, betMax: 500 });
+  const hi = new SoloHub({ wallet, emit: () => true });
+  assert.deepEqual(lo.snapshot('a').bounds, { min: 1, max: 500 });
+  assert.deepEqual(hi.snapshot('a').bounds, { min: 10, max: 5000 });
+  assert.doesNotThrow(() => lo.plinko('a', { bet: 1, risk: 'low', rows: 8 }));
+  assert.throws(() => lo.plinko('b', { bet: 501, risk: 'low', rows: 8 }), /від 1 до 500/);
+  assert.throws(() => hi.plinko('c', { bet: 1, risk: 'low', rows: 8 }), /від 10 до 5000/);
+  assert.equal(lo.rocket.betMin, 1);
+  lo.destroy(); hi.destroy();
+});
