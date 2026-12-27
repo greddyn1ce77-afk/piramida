@@ -6,7 +6,7 @@ const { Payments } = require('../server/payments');
 const { TonDeposits } = require('../server/ton');
 
 const tx = (hash, nanoTon, comment, over = {}) => ({
-  hash, now: 1700000000,
+  hash, now: Math.floor(Date.now() / 1000),
   description: { aborted: false },
   in_msg: { source: '0:abc', destination: '0:me', value: String(nanoTon), bounced: false, message_content: { decoded: { type: 'text_comment', comment } } },
   ...over,
@@ -96,7 +96,7 @@ test('disabled without an address; TON payments cannot be refunded through Teleg
 
 const USDT_RAW = '0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE';
 const jt = (hash, micro, comment, over = {}) => ({
-  transaction_hash: hash, transaction_now: 1700000000, transaction_aborted: false, jetton_master: USDT_RAW, amount: String(micro),
+  transaction_hash: hash, transaction_now: Math.floor(Date.now() / 1000), transaction_aborted: false, jetton_master: USDT_RAW, amount: String(micro),
   decoded_forward_payload: comment == null ? null : { type: 'text_comment', comment }, ...over,
 });
 
