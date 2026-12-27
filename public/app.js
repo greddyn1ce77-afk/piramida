@@ -2048,7 +2048,7 @@
     state.mode = m.mode || 'demo';
     const st = state.mode === 'stars';
     document.body.classList.toggle('mode-stars', st);
-    document.querySelectorAll('.js-bal-label').forEach((el) => { el.textContent = st ? 'Баланс ⭐ (тест)' : 'Демо-баланс'; });
+    document.querySelectorAll('.js-bal-label').forEach((el) => { el.textContent = st ? 'Баланс ⭐ Stars' : 'Демо-баланс'; });
     $('modeSeg').classList.toggle('hidden', !m.starsOk);
     $('depRow').classList.toggle('hidden', !m.starsOk);
     if (m.starsOk) {
