@@ -7,6 +7,7 @@ const express = require('express');
 const { WebSocketServer } = require('ws');
 const { validateInitData } = require('./auth');
 const { Wallet } = require('./wallet');
+const { PgStore } = require('./store');
 const { Table } = require('./table');
 const { OchkoTable } = require('./ochko-table');
 const { DurakTable } = require('./durak-table');
@@ -36,7 +37,8 @@ if (!BOT_TOKEN && !DEV_MODE) {
   console.warn('BOT_TOKEN is not set and DEV_MODE is off — nobody will be able to log in.');
 }
 
-const wallet = new Wallet(path.join(DATA_DIR, 'wallet.json'));
+const store = process.env.DATABASE_URL ? new PgStore(process.env.DATABASE_URL, { ssl: process.env.PGSSL === '1' }) : null;
+const wallet = new Wallet(path.join(DATA_DIR, 'wallet.json'), { store });
 const meta = new Meta({ wallet }); // tasks, daily case, referrals, LIVE strip (listens to wallet.recordHand)
 const clients = new Map(); // userId -> { ws, user, tableId }
 
@@ -571,8 +573,29 @@ async function loadBotUsername() {
 }
 loadBotUsername();
 
-server.listen(PORT, () => console.log(`Piramida server on :${PORT}${DEV_MODE ? ' (DEV_MODE)' : ''}`));
+const listen = () => server.listen(PORT, () => console.log(`Piramida server on :${PORT}${DEV_MODE ? ' (DEV_MODE)' : ''}`));
+if (!store) listen();
+else {
+  // load balances from Postgres before the first player connects; if the database stays down the game
+  // starts from the JSON backup (written on every change) and the database catches up when it returns
+  (async () => {
+    for (let i = 1; i <= 5; i++) {
+      try { await wallet.init(); break; } catch (e) {
+        console.error(`wallet: database init failed (${i}/5): ${e.message}`);
+        if (i < 5) await new Promise((r) => setTimeout(r, 2000 * i));
+        else { console.error('wallet: starting from the JSON backup, database will catch up'); wallet._all = true; wallet._schedule(5000); }
+      }
+    }
+    listen();
+  })();
+}
 
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { try { admin.flush(); } catch { /* best effort */ } process.exit(0); });
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, async () => {
+    try { admin.flush(); } catch { /* best effort */ }
+    try { await Promise.race([wallet.close(), new Promise((r) => setTimeout(r, 4000))]); } catch { /* best effort */ }
+    process.exit(0);
+  });
+}
 
 module.exports = { server, tables, wallet, solo, meta, admin };

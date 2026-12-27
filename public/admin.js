@@ -63,6 +63,7 @@
         ${card(o.newWeek, 'Нові за 7 днів')}${card(o.newMonth, 'Нові за 30 днів')}
         ${card(o.chips, 'Фішок у грі')}${card(o.banned, 'У бані')}
       </div>
+      <div class="adm-card"><div class="muted xs">База даних: <b>${!o.db || !o.db.on ? 'вимкнена (файл)' : o.db.ok ? 'Postgres працює' : '⚠ недоступна, дані в черзі: ' + esc(o.db.error || '')}</b>${o.db && o.db.on ? ` · у черзі ${o.db.queued}` : ''}</div></div>
       <div class="adm-card">
         <div class="adm-seg" id="admMetric">${METRICS.map(([k, l]) => `<button data-m="${k}" class="${k === S.metric ? 'on' : ''}">${l}</button>`).join('')}</div>
         ${chart(o.days, S.metric)}

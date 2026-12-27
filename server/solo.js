@@ -68,7 +68,7 @@ class SoloHub {
     bet = Number(bet);
     if (!Number.isInteger(bet) || bet < BET_MIN || bet > BET_MAX) throw new Error(`Ставка: від ${BET_MIN} до ${BET_MAX}`);
     if (this.wallet.balance(id) < bet) throw new Error('Недостатньо фішок');
-    this.wallet.take(id, bet);
+    this.wallet.take(id, bet, 'solo_bet');
     return bet;
   }
 
@@ -115,7 +115,7 @@ class SoloHub {
     const { path, bin } = plinko.drop(seed, rows);
     const mult = tbl[bin];
     const payout = settle(bet * mult, seed);
-    if (payout > 0) this.wallet.give(id, payout);
+    if (payout > 0) this.wallet.give(id, payout, 'solo_win');
     this._record(id, 'plinko', bet, payout, `×${mult}`);
     this._push(u, 'plinko', { mult, bin });
     const msg = { t: 'solo', ev: 'plinko', bet, risk, rows, path, bin, mult, payout, seed, hash,
@@ -177,7 +177,7 @@ class SoloHub {
     clearTimeout(r.timer);
     u.crash = null;
     const payout = cashed ? settle(r.bet * cashed, r.seed) : 0;
-    if (payout > 0) this.wallet.give(id, payout);
+    if (payout > 0) this.wallet.give(id, payout, 'solo_win');
     this._record(id, 'crash', r.bet, payout, cashed ? `×${cashed.toFixed(2)}` : `💥 ${r.c.toFixed(2)}`);
     this._push(u, 'crash', { c: r.c, win: !!cashed });
     const sent = this.emit(id, { t: 'solo', ev: 'crashEnd', crash: r.c, cashed, bet: r.bet, payout, seed: r.seed, hash: r.hash,
@@ -243,7 +243,7 @@ class SoloHub {
     u.trade = null;
     const raw = trade.value(r.bet, r.dir, r.lev, r.k);
     const payout = reason === 'liquidated' ? 0 : settle(raw, r.seed);
-    if (payout > 0) this.wallet.give(id, payout);
+    if (payout > 0) this.wallet.give(id, payout, 'solo_win');
     this._record(id, 'trade', r.bet, payout, `${r.dir > 0 ? '▲' : '▼'} ×${r.lev}${reason === 'liquidated' ? ' · ліквідація' : ''}`);
     this._push(u, 'trade', { dir: r.dir, lev: r.lev, delta: payout - r.bet });
     const sent = this.emit(id, { t: 'solo', ev: 'tradeEnd', reason, k: r.k, price: trade.priceAt(r.p0, r.k), bet: r.bet, payout, seed: r.seed, hash: r.hash,
@@ -303,7 +303,7 @@ class SoloHub {
   }
 
   _finish(id, u, game, r, payout, combo, recentItem, extra) {
-    if (payout > 0) this.wallet.give(id, payout);
+    if (payout > 0) this.wallet.give(id, payout, 'solo_win');
     this._record(id, game, r.bet, payout, combo);
     this._push(u, game, recentItem);
     const msg = { t: 'solo', ev: 'pit', game, kind: 'result', bet: r.bet, payout, seed: r.seed, hash: r.hash,
@@ -504,7 +504,7 @@ class SoloHub {
     const lost = reason === 'bust';
     const mult = lost ? 0 : this._ladderMult(g, s);
     const payout = lost ? 0 : s.k === 0 ? s.bet : settle(s.bet * mult, s.seed);
-    if (payout > 0) this.wallet.give(id, payout);
+    if (payout > 0) this.wallet.give(id, payout, 'solo_win');
     const combo = g === 'mines' ? `${s.count} 💣 · ${s.k} ✓` : g === 'tower' ? `${pit.TOWER.DIFFS[s.diff].name} · ${s.k}/${pit.TOWER.ROWS}`
       : `${s.k} ✓`;
     this._record(id, g, s.bet, payout, `${combo}${lost ? ' · програш' : s.k ? ` ×${mult.toFixed(2)}` : ' · повернено'}`);

@@ -183,7 +183,7 @@ class Meta {
     if (this._progress(qd.src, ctx) < qd.goal) throw new Error('Завдання ще не виконано');
     ctx.q.claimed[qd.id] = key;
     const reward = this._reward(qd);
-    this.wallet.give(id, reward);
+    this.wallet.give(id, reward, 'quest');
     return reward;
   }
 
@@ -219,7 +219,7 @@ class Meta {
     const res = { index, amount, seed, hash: seedHash(seed), roll: r };
     u.case = { day: cal.day, seed: newSeed() };       // commit the next seed right away
     q.day.cases++;
-    this.wallet.give(id, amount);
+    this.wallet.give(id, amount, 'daily_case');
     if (amount >= BIG_WIN) this._live(u, 'case', amount);
     this.wallet._save();
     return res;
@@ -284,7 +284,7 @@ class Meta {
     const amount = Math.floor(num(u.refBal));
     if (amount < this.cfg.ref.minClaim) throw new Error(`Мінімум для виведення — ${this.cfg.ref.minClaim}`);
     u.refBal = num(u.refBal) - amount;
-    this.wallet.give(id, amount);
+    this.wallet.give(id, amount, 'referral');
     return amount;
   }
 

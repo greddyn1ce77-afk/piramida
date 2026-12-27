@@ -135,6 +135,7 @@ class Admin {
     const topBal = rows.slice().sort((a, b) => b.balance - a.balance).slice(0, 5);
     const last = days[days.length - 1];
     return {
+      db: this.wallet.dbStatus(),
       online, users: this.wallet.users.size, chips, banned: Object.keys(this.state.bans).length,
       newToday: last.new, newWeek: weekNew, newMonth: monthNew, activeToday: last.active,
       days, byGame: Object.values(byGame).map((g) => ({ ...g, turnover: Math.round(g.turnover), profit: Math.round(g.profit) })).sort((a, b) => b.turnover - a.turnover),
@@ -173,8 +174,8 @@ class Admin {
     if (!u) throw new Error('Гравця не знайдено');
     amount = Math.trunc(Number(amount));
     if (!amount || Math.abs(amount) > 1000000) throw new Error('Сума від 1 до 1 000 000 (мінус — забрати)');
-    if (amount > 0) this.wallet.give(id, amount);
-    else amount = -this.wallet.take(id, -amount);
+    if (amount > 0) this.wallet.give(id, amount, 'admin');
+    else amount = -this.wallet.take(id, -amount, 'admin');
     this.log(adminId, amount > 0 ? 'give' : 'take', id, { amount, reason: String(reason || '').slice(0, 100), balance: this.wallet.balance(id) });
     return { amount, balance: this.wallet.balance(id) };
   }
