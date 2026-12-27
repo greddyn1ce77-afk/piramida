@@ -31,9 +31,10 @@ class Wallet {
     this._fail = 0;
     this.dbError = null;
     this.lastCommit = 0;
+    this.onMoney = null;
     if (file && fs.existsSync(file)) {
       try {
-        for (const [id, u] of Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')))) this.users.set(id, u);
+        for (const [id, u] of Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')))) { u.balance = Math.floor(Number(u.balance) || 0); this.users.set(id, u); }
       } catch (e) {
         console.error('wallet load failed', e.message);
       }
@@ -52,9 +53,11 @@ class Wallet {
     return this.get(id).balance;
   }
 
+  // chips are whole numbers: payouts round down to a whole chip
   take(id, amount, reason = 'game') {
     const u = this.get(id);
-    const n = Math.min(amount, u.balance);
+    const n = Math.min(Math.floor(amount), Math.floor(u.balance));
+    if (!(n > 0)) return 0;
     u.balance -= n;
     this._entry(id, -n, u.balance, reason);
     this._save(id);
@@ -63,6 +66,8 @@ class Wallet {
 
   give(id, amount, reason = 'game') {
     const u = this.get(id);
+    amount = Math.floor(amount);
+    if (!(amount > 0)) return;
     u.balance += amount;
     this._entry(id, amount, u.balance, reason);
     this._save(id);
@@ -139,7 +144,9 @@ class Wallet {
   // ---------- persistence ----------
 
   _entry(id, delta, after, reason) {
-    if (this.store && delta) this._queue.push({ ts: Date.now(), id, delta, after, reason });
+    if (!delta) return;
+    if (this.onMoney) { try { this.onMoney(id, delta, reason); } catch (e) { console.error('onMoney failed', e.message); } }
+    if (this.store) this._queue.push({ ts: Date.now(), id, delta, after, reason });
   }
 
   // ids = the users that changed; without ids every user is checked (rare callers that touch several users)
@@ -183,7 +190,7 @@ class Wallet {
       this.users.clear();
       this._persisted.clear();
       for (const r of rows) {
-        const u = { ...r.data, balance: Number(r.balance) };
+        const u = { ...r.data, balance: Math.floor(Number(r.balance)) };
         this.users.set(r.id, u);
         this._persisted.set(r.id, { bal: u.balance, sig: JSON.stringify(Wallet._split(u).data) });
       }

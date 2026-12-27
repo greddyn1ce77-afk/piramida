@@ -68,6 +68,7 @@ class SoloHub {
     bet = Number(bet);
     if (!Number.isInteger(bet) || bet < BET_MIN || bet > BET_MAX) throw new Error(`Ставка: від ${BET_MIN} до ${BET_MAX}`);
     if (this.wallet.balance(id) < bet) throw new Error('Недостатньо фішок');
+    this.wallet.guard?.(id);   // daily limits / pause
     this.wallet.take(id, bet, 'solo_bet');
     return bet;
   }

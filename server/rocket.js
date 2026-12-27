@@ -112,6 +112,7 @@ class RocketRoom {
       if (!(auto >= crash.MIN_CASHOUT && auto <= crash.MAX_CRASH)) throw new Error(`Авто-вивід: від ${crash.MIN_CASHOUT} до ${crash.MAX_CRASH}`);
     } else auto = null;
     if (this.wallet.balance(id) < bet) throw new Error('Недостатньо фішок');
+    this.wallet.guard?.(id);   // daily limits / pause
     this.wallet.take(id, bet, 'rocket_bet');
     r.bets.set(id, { id, name: this.subs.get(id) || String(name || 'Гравець').slice(0, 24), bet, auto, cashed: null, payout: null });
     this.emit(id, { t: 'solo', ev: 'rocketMine', mine: this._mine(id), balance: this.wallet.balance(id) });

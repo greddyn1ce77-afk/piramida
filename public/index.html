@@ -71,6 +71,8 @@
 
       <div class="ann hidden" id="annBar"><span class="ann-ico">📢</span><span id="annText"></span><button class="icon-btn" id="annClose" aria-label="Закрити">✕</button></div>
 
+      <div class="rg-banner hidden" id="rgBanner"></div>
+
       <section class="banners" id="banners">
         <button class="banner b-case" data-go="case">
           <span class="bn-tag hidden" id="bnCaseTag">Готово</span>
@@ -313,6 +315,7 @@
         <button data-adm="economy">Економіка</button>
         <button data-adm="ann">Оголошення</button>
         <button data-adm="bc">Розсилка</button>
+        <button data-adm="flags">Ризики</button>
         <button data-adm="log">Журнал</button>
       </div>
       <div id="admBody"></div>
@@ -414,6 +417,22 @@
         <button class="btn sm ghost" id="sfxToggle">Вимкнути звук</button>
       </div>
       <div class="vol-row" id="sfxVolRow"><span class="muted xs">Гучність</span><input type="range" id="sfxVol" min="0" max="100" step="5" aria-label="Гучність"></div>
+
+      <h2 class="h-sub">Відповідальна гра</h2>
+      <div class="rg-card" id="rgCard">
+        <div class="rg-note hidden" id="rgPause"></div>
+        <div class="rg-line"><div><b>Денний ліміт збитків</b><div class="muted xs" id="rgLossUse"></div></div></div>
+        <div class="rg-bar"><i id="rgLossBar"></i></div>
+        <div class="rg-set"><input id="rgLoss" type="number" inputmode="numeric" min="1" placeholder="Без ліміту"><button class="btn sm gold" id="rgLossSave">Зберегти</button><button class="btn sm ghost" id="rgLossOff">Зняти</button></div>
+        <div class="muted xs hidden" id="rgLossPend"></div>
+        <div class="rg-line"><div><b>Денний ліміт часу, хв</b><div class="muted xs" id="rgMinsUse"></div></div></div>
+        <div class="rg-bar"><i id="rgMinsBar"></i></div>
+        <div class="rg-set"><input id="rgMins" type="number" inputmode="numeric" min="1" placeholder="Без ліміту"><button class="btn sm gold" id="rgMinsSave">Зберегти</button><button class="btn sm ghost" id="rgMinsOff">Зняти</button></div>
+        <div class="muted xs hidden" id="rgMinsPend"></div>
+        <div class="rg-line"><div><b>Пауза</b><div class="muted xs">Нова гра й ставки недоступні до кінця паузи. Скоротити її не можна</div></div></div>
+        <div class="rg-pause"><button class="btn sm ghost" data-rgp="1">24 години</button><button class="btn sm ghost" data-rgp="7">7 днів</button><button class="btn sm ghost" data-rgp="30">30 днів</button></div>
+        <div class="muted xs rg-foot">Зменшити ліміт можна одразу. Збільшення або зняття діє через 24 години. Після ліміту ставки блокуються до наступного дня за Києвом.</div>
+      </div>
 
       <h2 class="h-sub">Оформлення</h2>
       <div class="look-prev" id="lookPrev">

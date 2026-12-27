@@ -361,6 +361,8 @@
         break;
       case 'lobby':
         state.lobby = m;
+        renderRgBrief(m.rg);
+        send({ t: 'rg', op: 'get' });
         state.table = null;
         window.PiramidaFx?.onTable(null);
         state.chat = [];
@@ -408,6 +410,10 @@
         break;
       case 'admin':
         window.PiramidaAdmin?.onMessage(m);
+        break;
+      case 'rg':
+        state.rgFull = m;
+        renderRg();
         break;
       case 'banned':
         state.banned = true;
@@ -2012,6 +2018,49 @@
   $('sfxVol').addEventListener('input', (e) => window.PiramidaSfx.setVol(e.target.value / 100));
   $('sfxVol').addEventListener('change', () => window.PiramidaSfx.play('chip'));
   renderSfx();
+
+  // responsible gaming: limits, usage and pauses (the server enforces them; this is just the form)
+  function renderRgBrief(b) {
+    const el = $('rgBanner');
+    if (!el) return;
+    el.classList.toggle('hidden', !(b && (b.pause || b.limited)));
+    if (b && b.pause) el.textContent = `Пауза до ${b.pause}. Ставки й нові ігри недоступні`;
+    else if (b && b.limited) el.textContent = 'Денний ліміт вичерпано. Ставки відкриються завтра';
+  }
+  function renderRg() {
+    const r = state.rgFull; if (!r) return;
+    const bar = (id, used, lim) => { $(id).style.width = lim ? `${Math.min(100, Math.round((used / lim) * 100))}%` : '0%'; $(id).parentElement.classList.toggle('full', !!lim && used >= lim); };
+    $('rgLossUse').textContent = r.loss ? `Сьогодні: ${fmt(r.usedLoss)} з ${fmt(r.loss)}` : `Сьогодні: ${fmt(r.usedLoss)} · без ліміту`;
+    $('rgMinsUse').textContent = r.mins ? `Сьогодні: ${r.usedMins} з ${r.mins} хв` : `Сьогодні: ${r.usedMins} хв · без ліміту`;
+    bar('rgLossBar', r.usedLoss, r.loss); bar('rgMinsBar', r.usedMins, r.mins);
+    for (const [k, id] of [['loss', 'rgLoss'], ['mins', 'rgMins']]) {
+      if (document.activeElement !== $(id)) $(id).value = r[k] || '';
+      const p = r.pend && r.pend[k];
+      const el = $(id + 'Pend');
+      el.classList.toggle('hidden', !p);
+      if (p) el.textContent = p.v == null ? `Ліміт буде знято: ${p.when}` : `Новий ліміт ${fmt(p.v)} почне діяти: ${p.when}`;
+    }
+    $('rgPause').classList.toggle('hidden', !r.pause);
+    if (r.pause) $('rgPause').textContent = `Пауза до ${r.pauseText}`;
+    renderRgBrief({ pause: r.pause ? r.pauseText : '', limited: !r.pause && ((r.loss && r.usedLoss >= r.loss) || (r.mins && r.usedMins >= r.mins)) });
+  }
+  for (const [k, id] of [['loss', 'rgLoss'], ['mins', 'rgMins']]) {
+    $(id + 'Save').addEventListener('click', () => {
+      const v = Math.floor(Number($(id).value));
+      if (!(v >= 1)) return toast('Введіть число більше нуля');
+      send({ t: 'rg', op: 'set', [k]: v });
+    });
+    $(id + 'Off').addEventListener('click', () => send({ t: 'rg', op: 'set', [k]: null }));
+  }
+  document.querySelectorAll('[data-rgp]').forEach((b) => b.addEventListener('click', () => {
+    if (!b.dataset.armed) {
+      const old = b.textContent; b.dataset.armed = '1'; b.textContent = 'Точно?'; b.classList.add('armed');
+      setTimeout(() => { delete b.dataset.armed; b.textContent = old; b.classList.remove('armed'); }, 4000);
+      return;
+    }
+    send({ t: 'rg', op: 'pause', days: Number(b.dataset.rgp) });
+    toast('Паузу ввімкнено');
+  }));
   document.addEventListener('pointerdown', (e) => {
     const el = e.target.closest && e.target.closest('button, .tab, .tile, .banner, .btn');
     if (!el || el.disabled || el.id === 'sfxVol') return;

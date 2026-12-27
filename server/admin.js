@@ -2,6 +2,7 @@
 // the in-app announcement, the Telegram broadcast, daily statistics and the audit log.
 // Everything that must survive a restart lives in one JSON file next to wallet.json.
 'use strict';
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { calendar, QUESTS, defaultConfig } = require('./meta');
@@ -174,13 +175,82 @@ class Admin {
     if (!u) throw new Error('Гравця не знайдено');
     amount = Math.trunc(Number(amount));
     if (!amount || Math.abs(amount) > 1000000) throw new Error('Сума від 1 до 1 000 000 (мінус — забрати)');
-    if (amount > 0) this.wallet.give(id, amount, 'admin');
-    else amount = -this.wallet.take(id, -amount, 'admin');
+    const why = `admin:${String(reason || '').trim().slice(0, 60)}`;   // the ledger keeps the reason
+    if (amount > 0) this.wallet.give(id, amount, why);
+    else amount = -this.wallet.take(id, -amount, why);
     this.log(adminId, amount > 0 ? 'give' : 'take', id, { amount, reason: String(reason || '').slice(0, 100), balance: this.wallet.balance(id) });
     return { amount, balance: this.wallet.balance(id) };
   }
 
+  // Manual balance changes take two steps: prepare (validated, needs a reason) → confirm with the token.
+  prepareAdjust(adminId, id, amount, reason) {
+    const u = this.wallet.users.get(id);
+    if (!u) throw new Error('Гравця не знайдено');
+    amount = Math.trunc(Number(amount));
+    if (!amount || Math.abs(amount) > 1000000) throw new Error('Сума від 1 до 1 000 000 (мінус — забрати)');
+    reason = String(reason || '').trim().slice(0, 100);
+    if (reason.length < 3) throw new Error('Вкажіть причину (мінімум 3 символи)');
+    const token = crypto.randomBytes(9).toString('hex');
+    this._pending = this._pending || new Map();
+    for (const [t, p] of this._pending) if (p.exp < this.now()) this._pending.delete(t);
+    this._pending.set(token, { adminId, id, amount, reason, exp: this.now() + 2 * 60 * 1000 });
+    const after = Math.max(0, Math.floor(u.balance) + amount);
+    return { token, id, name: u.name || id, amount, reason, balance: Math.floor(u.balance), after };
+  }
+
+  confirmAdjust(adminId, token) {
+    const p = this._pending?.get(token);
+    if (!p || p.adminId !== adminId || p.exp < this.now()) throw new Error('Підтвердження застаріло, почніть спочатку');
+    this._pending.delete(token);
+    const r = this.adjust(adminId, p.id, p.amount, p.reason);
+    return { id: p.id, ...r };
+  }
+
   isBanned(id) { return this.state.bans[id] || null; }
+
+  // ---------- anti-fraud ----------
+  // A hashed (not raw) IP and user agent of the last connection; used only to spot linked accounts.
+  fingerprint(id, req) {
+    try {
+      const fwd = String(req?.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
+      const ip = fwd || req?.socket?.remoteAddress || '';
+      const ua = String(req?.headers?.['user-agent'] || '');
+      const h = (s) => crypto.createHash('sha256').update(`piramida:${s}`).digest('hex').slice(0, 12);
+      const u = this.wallet.users.get(id);
+      if (u) { u.dev = { ip: h(ip), ua: h(ua), ts: this.now() }; this.wallet._save(id); }
+    } catch { /* best effort */ }
+  }
+
+  // Suspicious patterns for the admin to review. Nothing here blocks anyone automatically.
+  flags() {
+    const out = [];
+    const users = [...this.wallet.users].filter(([id]) => !this.ids.has(id));
+    const name = (id, u) => ({ id, name: u.name || id });
+    const group = (keyFn) => {
+      const m = new Map();
+      for (const [id, u] of users) { const k = keyFn(u); if (k) (m.get(k) || m.set(k, []).get(k)).push([id, u]); }
+      return [...m.values()];
+    };
+    for (const g of group((u) => u.dev && `${u.dev.ip}:${u.dev.ua}`)) {
+      if (g.length >= 2) out.push({ kind: 'device', level: g.length >= 3 ? 'high' : 'mid', title: `Один пристрій і мережа: ${g.length} акаунти`, players: g.map(([id, u]) => name(id, u)) });
+    }
+    const day = 24 * 60 * 60 * 1000;
+    for (const g of group((u) => u.dev && u.dev.ip)) {
+      const fresh = g.filter(([, u]) => this.now() - (u.created || 0) < day);
+      if (fresh.length >= 5) out.push({ kind: 'burst', level: 'high', title: `${fresh.length} нових акаунтів з однієї мережі за добу`, players: fresh.map(([id, u]) => name(id, u)) });
+    }
+    for (const [id, u] of users) {
+      const dev = u.dev, by = u.ref?.by, inv = by && this.wallet.users.get(by);
+      if (dev && inv?.dev && inv.dev.ip === dev.ip && inv.dev.ua === dev.ua) {
+        out.push({ kind: 'selfref', level: 'mid', title: 'Запрошений з пристрою того, хто запросив', players: [name(id, u), name(by, inv)] });
+      }
+      const st = u.stats || {};
+      if ((st.hands || 0) >= 30 && (st.wins || 0) / st.hands >= 0.8) out.push({ kind: 'winrate', level: 'mid', title: `Аномально багато перемог: ${Math.round((st.wins / st.hands) * 100)}% за ${st.hands} роздач`, players: [name(id, u)] });
+      if ((u.net || 0) >= 20000) out.push({ kind: 'bigwin', level: 'mid', title: `Великий виграш за весь час: +${Math.round(u.net)}`, players: [name(id, u)] });
+    }
+    const rank = { high: 0, mid: 1 };
+    return out.sort((a, b) => rank[a.level] - rank[b.level]).slice(0, 100);
+  }
 
   ban(adminId, id, reason) {
     if (!this.wallet.users.has(id)) throw new Error('Гравця не знайдено');

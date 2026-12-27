@@ -17,6 +17,7 @@ const { PokerTable } = require('./poker-table');
 const { SoloHub, GAMES: SOLO_GAMES, PIT_GAMES } = require('./solo');
 const { Meta } = require('./meta');
 const { Admin } = require('./admin');
+const { ResponsibleGaming } = require('./rg');
 const { cleanPhoto } = require('./auth');
 const { xpOf, rankOf } = require('./rank');
 
@@ -39,6 +40,9 @@ if (!BOT_TOKEN && !DEV_MODE) {
 
 const store = process.env.DATABASE_URL ? new PgStore(process.env.DATABASE_URL, { ssl: process.env.PGSSL === '1' }) : null;
 const wallet = new Wallet(path.join(DATA_DIR, 'wallet.json'), { store });
+const rg = new ResponsibleGaming(wallet);   // daily limits, time limit, self-exclusion
+wallet.guard = (id) => rg.check(id);
+wallet.blocked = (id) => rg.blocked(id);
 const meta = new Meta({ wallet }); // tasks, daily case, referrals, LIVE strip (listens to wallet.recordHand)
 const clients = new Map(); // userId -> { ws, user, tableId }
 
@@ -120,6 +124,7 @@ function lobbyPayload(userId) {
     stats: wallet.stats(userId),
     rank: rankOf(xpOf(wallet.users.get(userId))),
     prefs: wallet.prefs(userId),
+    rg: rg.brief(userId),
     meta: { ready: meta.readyCount(userId), caseReady: meta.caseStatus(userId).available, live: meta.liveFeed(10) },
     ann: admin.publicAnnouncement(),
     maint: admin.maintList(),
@@ -294,13 +299,16 @@ function handleAdmin(c, msg) {
       return reply('players', admin.search(msg.q));
     case 'player':
       return reply('player', playerView(String(msg.id)));
-    case 'adjust': {
-      const id = String(msg.id);
-      const r = admin.adjust(me, id, msg.amount, msg.reason);
-      const target = clients.get(id);
-      if (target && !target.tableId) send(target.ws, lobbyPayload(id));
-      return reply('player', { ...playerView(id), done: `${r.amount > 0 ? '+' : ''}${r.amount}` });
+    case 'adjust':   // step 1 of 2: validate and ask for confirmation, nothing is changed yet
+      return reply('adjustPending', { pending: admin.prepareAdjust(me, String(msg.id), msg.amount, msg.reason) });
+    case 'adjustConfirm': {   // step 2 of 2
+      const r = admin.confirmAdjust(me, String(msg.token));
+      const target = clients.get(r.id);
+      if (target && !target.tableId) send(target.ws, lobbyPayload(r.id));
+      return reply('player', { ...playerView(r.id), done: `${r.amount > 0 ? '+' : ''}${r.amount}` });
     }
+    case 'flags':
+      return reply('flags', { flags: admin.flags() });
     case 'ban': {
       const id = String(msg.id);
       admin.ban(me, id, msg.reason);
@@ -406,6 +414,15 @@ function handle(c, msg) {
     case 'prefs':
       wallet.setPrefs(c.user.id, msg.prefs);
       return;
+    case 'rg': {
+      const id = c.user.id;
+      if (msg.op === 'set') rg.set(id, { ...('loss' in msg ? { loss: msg.loss } : {}), ...('mins' in msg ? { mins: msg.mins } : {}) });
+      else if (msg.op === 'pause') {
+        rg.pause(id, msg.days);
+        if (c.tableId) { leaveTable(c); send(c.ws, lobbyPayload(id)); }
+      }
+      return send(c.ws, { t: 'rg', ...rg.state(id) });
+    }
     case 'bonus':
       if (!wallet.claimBonus(c.user.id)) throw new Error('Бонус зараз недоступний');
       return send(c.ws, lobbyPayload(c.user.id));
@@ -464,7 +481,7 @@ app.use(express.static(PUBLIC_DIR, {
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
   let c = null;
   const authTimeout = setTimeout(() => !c && ws.close(4001, 'auth timeout'), 10000);
 
@@ -508,6 +525,8 @@ wss.on('connection', (ws) => {
         c = { ws, user, tableId: null };
       }
       clients.set(user.id, c);
+      rg.open(user.id);
+      admin.fingerprint(user.id, req);
       send(ws, { t: 'hello', user, devMode: DEV_MODE, isAdmin: admin.isAdmin(user.id) });
       if ((Number(msg.v) || 0) < MIN_CLIENT_VERSION) {
         // a cached old client: it can't show blind cards etc. — ask to reopen
@@ -536,6 +555,7 @@ wss.on('connection', (ws) => {
     gone.dropTimer = setTimeout(() => {
       if (clients.get(gone.user.id) === gone) {
         leaveTable(gone);
+        rg.close(gone.user.id);
         clients.delete(gone.user.id);
         solo.release(gone.user.id);
       }

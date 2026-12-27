@@ -107,6 +107,11 @@
         ${p.ban ? `<div class="adm-warn">Бан: ${esc(p.ban.reason || 'без причини')} · ${dt(p.ban.ts)}</div>` : ''}
       </div>
       <h3 class="adm-h">Фішки</h3>
+      ${S.pend ? `<div class="adm-card adm-confirm"><b>Підтвердіть зміну балансу</b>
+        <div>${esc(S.pend.name)}: <b class="${S.pend.amount > 0 ? 'pos' : 'neg'}">${sgn(S.pend.amount)}</b></div>
+        <div class="muted xs">Було ${fmt(S.pend.balance)} → стане ${fmt(S.pend.after)}</div>
+        <div class="muted xs">Причина: ${esc(S.pend.reason)}</div>
+        <div class="adm-btns"><button class="btn gold sm" id="admAdjOk">Підтвердити</button><button class="btn dark sm" id="admAdjNo">Скасувати</button></div></div>` : ''}
       <div class="adm-card">
         <div class="adm-search"><input id="admAmt" type="number" inputmode="numeric" placeholder="Сума" ><input id="admWhy" type="text" maxlength="100" placeholder="Причина"></div>
         <div class="adm-btns"><button class="btn gold sm" id="admGive">Видати</button><button class="btn dark sm" id="admTake">Забрати</button></div>
@@ -206,8 +211,18 @@
     }).join('') || '<span class="muted">Порожньо</span>'}</div>`;
   }
 
-  const VIEWS = { overview: vOverview, players: vPlayers, tables: vTables, economy: vEconomy, ann: vAnn, bc: vBc, log: vLog };
-  const LOAD = { overview: ['overview'], players: ['players'], tables: ['tables'], economy: ['economy'], ann: ['announcement'], bc: ['bcStatus'], log: ['log'] };
+  const KIND = { device: 'Один пристрій', burst: 'Масова реєстрація', selfref: 'Самореферал', winrate: 'Багато перемог', bigwin: 'Великий виграш' };
+  function vFlags() {
+    const f = S.data.flags;
+    if (!f) return '<p class="muted center-t">Завантаження…</p>';
+    if (!f.flags.length) return '<div class="adm-card"><span class="muted">Підозрілого не знайдено</span></div>';
+    return '<p class="muted xs">Це підказки для перевірки, а не вирок: гравців вони не блокують.</p>' + f.flags.map((x) => `<div class="adm-card flag ${x.level}">
+      <b>${KIND[x.kind] || esc(x.kind)}</b><div class="muted xs">${esc(x.title)}</div>
+      <div class="flag-pl">${x.players.map((p) => `<button class="btn sm ghost" data-pl="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div></div>`).join('');
+  }
+
+  const VIEWS = { overview: vOverview, players: vPlayers, tables: vTables, economy: vEconomy, ann: vAnn, bc: vBc, flags: vFlags, log: vLog };
+  const LOAD = { overview: ['overview'], players: ['players'], tables: ['tables'], economy: ['economy'], ann: ['announcement'], bc: ['bcStatus'], flags: ['flags'], log: ['log'] };
 
   function render() {
     // keep typing intact: don't redraw a text field the admin is editing
@@ -228,7 +243,9 @@
 
   function onMessage(m) {
     if (m.done) toast(m.done);
-    const k = { overview: 'overview', players: 'players', player: 'player', tables: 'tables', economy: 'economy', announcement: 'ann', bcPreview: 'bcPreview', bcStatus: 'bcStatus', log: 'log' }[m.op];
+    if (m.op === 'adjustPending') { S.pend = m.pending; render(); return; }
+    if (m.op === 'player') S.pend = null;
+    const k = { flags: 'flags', overview: 'overview', players: 'players', player: 'player', tables: 'tables', economy: 'economy', announcement: 'ann', bcPreview: 'bcPreview', bcStatus: 'bcStatus', log: 'log' }[m.op];
     if (m.op === 'bcTested') { toast('Тест надіслано вам у Telegram'); S.tested = true; return; }
     if (!k) return;
     if (m.op === 'announcement') S.data.ann = m.ann;
@@ -282,9 +299,12 @@
         const n = Math.abs(Math.floor(Number($('admAmt').value)));
         if (!n) return toast('Введіть суму');
         const amount = b.id === 'admGive' ? n : -n;
-        armed(b, `Точно ${amount > 0 ? '+' : '−'}${fmt(n)}?`, () => adm('adjust', { id: S.pid, amount, reason: $('admWhy').value }));
+        if (String($('admWhy').value).trim().length < 3) return toast('Вкажіть причину');
+        adm('adjust', { id: S.pid, amount, reason: $('admWhy').value });   // step 1: the server asks for confirmation
         break;
       }
+      case 'admAdjOk': { const t = S.pend && S.pend.token; S.pend = null; if (t) adm('adjustConfirm', { token: t }); break; }
+      case 'admAdjNo': S.pend = null; render(); break;
       case 'admBan': armed(b, 'Точно забанити?', () => adm('ban', { id: S.pid, reason: $('admBanWhy').value })); break;
       case 'admUnban': adm('unban', { id: S.pid }); break;
       case 'admCAdd': S.draft.caseItems.push([100, 100]); render(); break;

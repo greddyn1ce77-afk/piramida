@@ -74,6 +74,7 @@ class Table {
     if (this.seats.length >= this.maxSeats) throw new Error('Стіл заповнений');
     const want = this.ante * BUY_IN_ANTES;
     if (this.wallet.balance(user.id) < this.ante * MIN_ANTES) throw new Error('Недостатньо фішок для цього столу');
+    this.wallet.guard?.(user.id);   // daily limits / pause
     const stack = this.wallet.take(user.id, want, 'buy_in');
     const seat = { id: user.id, name: user.name, isBot: false, stack, leaving: false };
     this.seats.push(seat);
@@ -281,6 +282,7 @@ class Table {
       // top up humans who ran low, from their wallet
       for (const s of this.humans) {
         if (!s.leaving && s.stack < this.ante * MIN_ANTES) {
+          if (this.wallet.blocked?.(s.id)) { s.leaving = true; continue; }   // a daily limit or a pause: no automatic top-up
           const add = this.wallet.take(s.id, this.ante * BUY_IN_ANTES - s.stack, 'rebuy');
           s.stack += add;
           if (this.handStart?.has(s.id)) this.handStart.set(s.id, this.handStart.get(s.id) + add); // a top-up isn't a win
