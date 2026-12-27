@@ -447,6 +447,7 @@ const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8')
   .replace('src="meta.js"', `src="meta.js?v=${BUILD}"`)
   .replace('src="admin.js"', `src="admin.js?v=${BUILD}"`)
   .replace('src="fx.js"', `src="fx.js?v=${BUILD}"`)
+  .replace('src="sfx.js"', `src="sfx.js?v=${BUILD}"`)
   .replace('src="piramida-motion.js"', `src="piramida-motion.js?v=${BUILD}"`);
 const sendIndex = (_req, res) => {
   res.set('Cache-Control', 'no-cache, no-store, must-revalidate');

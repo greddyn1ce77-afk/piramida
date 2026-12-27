@@ -37,6 +37,7 @@
   function chips(from, to, n = 3) {
     if (reduced() || !from || !to) return;
     const a = center(from), b = center(to);
+    window.PiramidaSfx?.play(n > 2 ? 'chips' : 'chip');
     for (let i = 0; i < n; i++) {
       const c = document.createElement('i');
       c.className = 'fx-chip';

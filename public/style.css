@@ -1081,3 +1081,8 @@ body.at-table .bg { display: none; }
 /* small balance chip in pills (the bet-chip rule below redefines .chip as 54px) */
 .pill-sm .chip { width: 22px; height: 22px; border-width: 2px; }
 .hb-num .chip.lg, .ref-bal .chip.lg { width: 30px; height: 30px; border-width: 2px; }
+
+/* sound volume row */
+.vol-row { display: flex; align-items: center; gap: 14px; margin: -4px 4px 14px; padding: 0 4px; }
+.vol-row.off { opacity: .4; pointer-events: none; }
+.vol-row input[type=range] { flex: 1; accent-color: var(--gold); height: 28px; }

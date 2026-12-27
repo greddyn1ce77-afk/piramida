@@ -409,6 +409,12 @@
         <button class="btn sm ghost" id="chatToggle">Вимкнути чат</button>
       </div>
 
+      <div class="pref-row">
+        <div><b>Звук</b><div class="muted xs">Карти, фішки, виграш, інтерфейс</div></div>
+        <button class="btn sm ghost" id="sfxToggle">Вимкнути звук</button>
+      </div>
+      <div class="vol-row" id="sfxVolRow"><span class="muted xs">Гучність</span><input type="range" id="sfxVol" min="0" max="100" step="5" aria-label="Гучність"></div>
+
       <h2 class="h-sub">Оформлення</h2>
       <div class="look-prev" id="lookPrev">
         <svg class="felt-mark"><use href="#i-mark"/></svg>
@@ -923,6 +929,7 @@
   <script src="rocket.js"></script>
   <script src="piramida-motion.js"></script>
   <script src="meta.js"></script>
+  <script src="sfx.js"></script>
   <script src="fx.js"></script>
   <script src="admin.js"></script>
 </body>

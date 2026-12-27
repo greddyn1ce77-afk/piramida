@@ -81,6 +81,7 @@
     if (prev && r.lv > prev.lv) {   // ranked up while playing
       toast(`Новий ранг: «${r.name}»!`);
       haptic('success');
+      setTimeout(() => window.PiramidaSfx?.play('rank'), 200);
       window.PiramidaFx?.burst(document.querySelector('#lobby:not(.hidden) .pf-ava, #profile:not(.hidden) .pf-ava') || document.body, 36);
     }
   }
@@ -645,6 +646,7 @@
 
     const handKey = h ? `${h.seedHash}` : null;
     const newDeal = handKey && handKey !== state.prevHandKey;
+    if (newDeal) window.PiramidaSfx?.play('deal');
     state.prevHandKey = handKey;
 
     const felt = $('felt');
@@ -729,7 +731,7 @@
     $('revealBtn').disabled = !legal?.canReveal;
     $('revealBtn').textContent = legal?.canReveal ? `Вскритися ${fmt(legal.revealCost)}` : 'Вскритися';
     if (!myTurn) closeRaise();
-    if (myTurn && newTurn(h)) haptic('warning');
+    if (myTurn && newTurn(h)) { haptic('warning'); window.PiramidaSfx?.play('turn'); }
 
     $('addBotBtn').disabled = t.seats.length >= 6;
 
@@ -758,6 +760,7 @@
     const pos = POS[Math.min(5, opps.length)] || [];
     const handKey = h ? h.seedHash : null;
     const newDeal = handKey && handKey !== state.prevHandKey;
+    if (newDeal) window.PiramidaSfx?.play('deal');
     state.prevHandKey = handKey;
 
     const felt = $('felt');
@@ -936,6 +939,7 @@
     const pos = BJ_POS[Math.min(4, opps.length)] || [];
     const handKey = h ? h.seedHash : null;
     const newDeal = handKey && handKey !== state.prevHandKey;
+    if (newDeal) window.PiramidaSfx?.play('deal');
     state.prevHandKey = handKey;
 
     // dealer
@@ -1545,7 +1549,11 @@
     $('fairHash').textContent = h?.seedHash || '—';
     $('fairSeed').textContent = r.seed || '—';
     $('result').classList.remove('hidden');
-    if (first) haptic(mine && mine.delta > 0 ? 'success' : mine && mine.delta < 0 ? 'error' : 'warning');
+    if (first) {
+      haptic(mine && mine.delta > 0 ? 'success' : mine && mine.delta < 0 ? 'error' : 'warning');
+      if (mine && mine.delta > 0) setTimeout(() => window.PiramidaSfx?.play('win'), 450);
+      else if (mine && mine.delta < 0) setTimeout(() => window.PiramidaSfx?.play('lose'), 450);
+    }
   }
 
   const dVal = (c, trump) => ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'].indexOf(c.slice(0, -1)) + (c.slice(-1) === trump ? 20 : 0);
@@ -1716,7 +1724,11 @@
     $('fairHash').textContent = h?.seedHash || '—';
     $('fairSeed').textContent = r.seed || '—';
     $('result').classList.remove('hidden');
-    if (first) haptic(mine && mine.delta > 0 ? 'success' : mine && mine.delta < 0 ? 'error' : 'warning');
+    if (first) {
+      haptic(mine && mine.delta > 0 ? 'success' : mine && mine.delta < 0 ? 'error' : 'warning');
+      if (mine && mine.delta > 0) setTimeout(() => window.PiramidaSfx?.play('win'), 450);
+      else if (mine && mine.delta < 0) setTimeout(() => window.PiramidaSfx?.play('lose'), 450);
+    }
   }
 
   let lastTurnKey = null;
@@ -1989,6 +2001,23 @@
   $('chatBtn').addEventListener('click', () => { tap(); openChat(); });
   $('chatClose').addEventListener('click', closeChat);
   $('chatSheet').addEventListener('click', (e) => { if (e.target === $('chatSheet')) closeChat(); });
+  // sound settings (profile) and interface clicks
+  function renderSfx() {
+    const S = window.PiramidaSfx; if (!S) return;
+    $('sfxToggle').textContent = S.on ? 'Вимкнути звук' : 'Увімкнути звук';
+    $('sfxVolRow').classList.toggle('off', !S.on);
+    $('sfxVol').value = Math.round(S.vol * 100);
+  }
+  $('sfxToggle').addEventListener('click', () => { window.PiramidaSfx.setOn(!window.PiramidaSfx.on); renderSfx(); });
+  $('sfxVol').addEventListener('input', (e) => window.PiramidaSfx.setVol(e.target.value / 100));
+  $('sfxVol').addEventListener('change', () => window.PiramidaSfx.play('chip'));
+  renderSfx();
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest && e.target.closest('button, .tab, .tile, .banner, .btn');
+    if (!el || el.disabled || el.id === 'sfxVol') return;
+    window.PiramidaSfx?.play(el.closest('#tabbar') ? 'tab' : 'click');
+  }, { passive: true });
+
   $('chatToggle').addEventListener('click', () => {
     state.chatOff = !state.chatOff;
     try { localStorage.setItem('piramida_chat_off', state.chatOff ? '1' : '0'); } catch { /* ignore */ }
