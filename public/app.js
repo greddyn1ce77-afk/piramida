@@ -2061,13 +2061,14 @@
   const copyText = (txt, ok) => { (navigator.clipboard?.writeText(txt) || Promise.reject()).then(() => toast(ok), () => toast(txt)); };
   function renderTon(m) {
     const box = $('tonBox');
-    const rate = m.starsPerTon ? `1 TON ≈ ${fmt(m.starsPerTon)} ⭐ за курсом біржі` : 'Курс визначається в момент зарахування';
+    const rate = `${m.starsPerTon ? `1 TON ≈ ${fmt(m.starsPerTon)} ⭐ за курсом біржі` : 'Курс TON визначається в момент зарахування'}; 1 USDT = ${fmt(m.starsPerUsdt)} ⭐`;
     const link = `https://app.tonkeeper.com/transfer/${encodeURIComponent(m.address)}?text=${encodeURIComponent(m.comment)}`;
-    box.innerHTML = `<div><b>Поповнення TON</b>
-      <div class="muted xs">${rate}. Мінімум ${m.minTon} TON. Коментар обов'язковий — без нього ⭐ не зарахуються. Зазвичай до хвилини.</div>
+    const linkUsdt = `${link}&jetton=${encodeURIComponent(m.usdtMaster)}`;
+    box.innerHTML = `<div><b>Поповнення TON або USDT (мережа TON)</b>
+      <div class="muted xs">${rate}. Мінімум ${m.minTon} TON або ${m.minUsdt} USDT. Інші мережі й токени не приймаються. Коментар обов'язковий — без нього ⭐ не зарахуються. Зазвичай до хвилини.</div>
       <div class="ton-line"><span class="muted xs">Адреса</span><code>${esc(m.address)}</code><button class="btn sm ghost" data-copy="${esc(m.address)}">Копіювати</button></div>
       <div class="ton-line"><span class="muted xs">Коментар</span><code>${esc(m.comment)}</code><button class="btn sm ghost" data-copy="${esc(m.comment)}">Копіювати</button></div>
-      <a class="btn sm gold" href="${esc(link)}" target="_blank" rel="noopener">Відкрити гаманець</a></div>`;
+      <div class="dep-btns"><a class="btn sm gold" href="${esc(link)}" target="_blank" rel="noopener">Гаманець: TON</a><a class="btn sm gold" href="${esc(linkUsdt)}" target="_blank" rel="noopener">Гаманець: USDT</a></div></div>`;
     box.classList.remove('hidden');
   }
   $('tonBox').addEventListener('click', (e) => { const b = e.target.closest('[data-copy]'); if (b) { tap(); copyText(b.dataset.copy, 'Скопійовано'); } });

@@ -137,7 +137,7 @@ const payments = new Payments({
 // TON deposits stay off until TON_ADDRESS (the receiving wallet) is set; STAR_USD = what one ⭐ costs a player in USD
 const ton = new TonDeposits({
   payments, address: process.env.TON_ADDRESS || '', apiKey: process.env.TONCENTER_API_KEY || '',
-  starUsd: Number(process.env.STAR_USD) || 0.02, minTon: Number(process.env.TON_MIN) || 0.1,
+  starUsd: Number(process.env.STAR_USD) || 0.02, minTon: Number(process.env.TON_MIN) || 0.1, minUsdt: Number(process.env.USDT_MIN) || 0.1,
 });
 
 const tables = new Map(

@@ -102,19 +102,19 @@ class Payments {
     return { id, amount: p.amount };
   }
 
-  // a TON transfer seen on-chain: credits ⭐ once per transaction hash (key = 'ton:<hash>')
+  // a TON or USDT-on-TON transfer seen on-chain: credits ⭐ once per transaction hash (key = 'ton:<hash>' / 'usdt:<hash>')
   creditTon(id, key, stars, info) {
     if (this._find(key)) return { credited: false, why: 'вже враховано' };
     if (!/^tg\d+$/.test(id) || !this.wallet.users.has(id)) return { credited: false, why: 'гравця не знайдено' };
     const u = this.wallet.stars.get(id);
-    (u.pay = u.pay || []).push({ c: key, a: stars, ts: this.now(), s: 'paid', ton: info.ton, usd: info.usd });
+    (u.pay = u.pay || []).push({ c: key, a: stars, ts: this.now(), s: 'paid', ton: info.ton || 0, usdt: info.usdt || 0, usd: info.usd });
     this.wallet.stars.give(id, stars, 'ton_deposit');
     try { this.onDeposit?.(id, stars); } catch (e) { console.error('onDeposit failed', e.message); }
     return { credited: true, id, amount: stars };
   }
 
   async refund(adminId, charge) {
-    if (String(charge).startsWith('ton:')) throw new Error('Повернення TON робиться вручну з гаманця, тут лише для Stars');
+    if (/^(ton|usdt):/.test(String(charge))) throw new Error('Повернення TON/USDT робиться вручну з гаманця, тут лише для Stars');
     const f = this._find(String(charge));
     if (!f) throw new Error('Платіж не знайдено');
     if (f.rec.s !== 'paid') throw new Error('Цей платіж уже повернено');
@@ -136,7 +136,7 @@ class Payments {
 
   list(limit = 100) {
     const out = [];
-    for (const [id, u] of this.wallet.users) for (const r of u.pay || []) out.push({ id, name: u.name || id, charge: r.c, amount: r.a, ts: r.ts, status: r.s, ton: r.ton || 0 });
+    for (const [id, u] of this.wallet.users) for (const r of u.pay || []) out.push({ id, name: u.name || id, charge: r.c, amount: r.a, ts: r.ts, status: r.s, ton: r.ton || 0, usdt: r.usdt || 0 });
     out.sort((a, b) => b.ts - a.ts);
     return { items: out.slice(0, limit), total: out.filter((x) => x.status === 'paid').reduce((s, x) => s + x.amount, 0) };
   }

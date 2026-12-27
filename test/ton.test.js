@@ -21,6 +21,7 @@ function setup(txs, over = {}) {
   const calls = [];
   const fetchFn = async (url) => {
     calls.push(url);
+    if (url.includes('/jetton/transfers')) return { ok: true, json: async () => ({ jetton_transfers: over.jettons || [] }) };
     if (url.includes('toncenter')) {
       if (fail) return { ok: false, status: 500, json: async () => ({}) };
       return { ok: true, json: async () => ({ transactions: txs }) };
@@ -91,4 +92,35 @@ test('disabled without an address; TON payments cannot be refunded through Teleg
   assert.equal(off.enabled, false);
   assert.deepEqual(await off.scan(), { credited: 0 });
   await assert.rejects(payments.refund('adm', 'ton:abc'), /вручну/);
+});
+
+const USDT_RAW = '0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE';
+const jt = (hash, micro, comment, over = {}) => ({
+  transaction_hash: hash, transaction_now: 1700000000, transaction_aborted: false, jetton_master: USDT_RAW, amount: String(micro),
+  decoded_forward_payload: comment == null ? null : { type: 'text_comment', comment }, ...over,
+});
+
+test('USDT on TON: 1 USDT = $1, credited once; other tokens, tiny and uncommented transfers are not', async () => {
+  const { ton, wallet, dep } = setup([], { jettons: [
+    jt('u1', 300000, 'PIR-42'),                                      // 0.3 USDT ÷ $0.02 = 15 ⭐ (not 14)
+    jt('u2', 5000000, null),                                         // no comment
+    jt('u3', 5000000, 'PIR-42', { jetton_master: '0:' + '1'.repeat(64) }),   // some other token
+    jt('u4', 5000000, 'PIR-42', { transaction_aborted: true }),
+    jt('u5', 10000, 'PIR-42'),                                       // 0.01 USDT < minimum
+    jt('u6', 2000000, 'PIR-999'),                                    // unknown player
+  ] });
+  assert.deepEqual(await ton.scan(), { credited: 1 });
+  assert.equal(wallet.stars.balance('tg42'), 15);
+  assert.deepEqual(dep, [['tg42', 15]]);
+  const rec = wallet.get('tg42').pay[0];
+  assert.equal(rec.c, 'usdt:u1');
+  assert.equal(rec.usdt, 0.3);
+  assert.deepEqual(await ton.scan(), { credited: 0 });             // idempotent
+  assert.equal(wallet.stars.balance('tg42'), 15);
+  assert.equal(ton.status().unmatched.filter((u) => u.usdt).length, 3);
+});
+
+test('USDT payments are not refundable through Telegram', async () => {
+  const { payments } = setup([]);
+  await assert.rejects(payments.refund('adm', 'usdt:abc'), /вручну/);
 });
