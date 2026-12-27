@@ -363,6 +363,7 @@
         break;
       case 'lobby':
         state.lobby = m;
+        renderMode(m);
         renderRgBrief(m.rg);
         send({ t: 'rg', op: 'get' });
         state.table = null;
@@ -2031,6 +2032,20 @@
   renderSfx();
 
   // responsible gaming: limits, usage and pauses (the server enforces them; this is just the form)
+  // currency mode: demo chips or ⭐ (test, admins only for now); every table, solo game and balance follows it
+  function renderMode(m) {
+    state.mode = m.mode || 'demo';
+    const st = state.mode === 'stars';
+    document.body.classList.toggle('mode-stars', st);
+    document.querySelectorAll('.js-bal-label').forEach((el) => { el.textContent = st ? 'Баланс ⭐ (тест)' : 'Демо-баланс'; });
+    $('modeRow').classList.toggle('hidden', !m.starsOk);
+    if (m.starsOk) {
+      $('modeNote').textContent = st ? `⭐-режим (тест): баланс ${fmt(m.stars)} ⭐, без бонусів і завдань` : `Демо: безкоштовні фішки. На ⭐-рахунку ${fmt(m.stars)}`;
+      $('modeBtn').textContent = st ? 'Повернутись у демо' : 'Перейти на ⭐ (тест)';
+    }
+  }
+  $('modeBtn').addEventListener('click', () => { tap(); send({ t: 'mode', mode: state.mode === 'stars' ? 'demo' : 'stars' }); });
+
   function renderRgBrief(b) {
     const el = $('rgBanner');
     if (!el) return;

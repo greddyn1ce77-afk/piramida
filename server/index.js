@@ -103,21 +103,35 @@ const TABLE_DEFS = [
 ];
 const GAMES = { seka: Table, ochko: OchkoTable, durak: DurakTable, bura: BuraTable, blackjack: BlackjackTable, poker: PokerTable };
 
+// ⭐ (Telegram Stars) is a second currency with its own tables and solo games: a round is always played and paid in one currency.
+// TEST MODE: only admins can switch to it until the legal and Telegram checks are done (STARS_PUBLIC=1 opens it to everybody).
+const stars = wallet.stars;
+stars.guard = (id) => rg.check(id, 'stars');
+stars.blocked = (id) => rg.blocked(id, 'stars');
+const starsAllowed = (id) => process.env.STARS_PUBLIC === '1' || admin.isAdmin(id);
+
 const tables = new Map(
   TABLE_DEFS.map((d) => [d.id, new GAMES[d.game]({ ...d, wallet, onChange: broadcastTable, onChat: broadcastChat,
     ...(process.env.BOT_FAST ? { botDelayMs: [150, 300] } : {}) })]), // BOT_FAST: quick bots for UI tests
 );
 
+for (const d of TABLE_DEFS) {
+  const t = new GAMES[d.game]({ ...d, id: `${d.id}_s`, wallet: stars, onChange: broadcastTable, onChat: broadcastChat,
+    ...(process.env.BOT_FAST ? { botDelayMs: [150, 300] } : {}) });
+  t.cur = 'stars';
+  tables.set(t.id, t);
+}
+
 // solo games against the house (Plinko, Ракета, Вгору/Вниз and the table-style games); rounds live on server timers
-const solo = new SoloHub({
-  wallet,
-  emit: (userId, msg) => {
-    const c = clients.get(userId);
-    if (!c) return false;
-    send(c.ws, msg);
-    return true;
-  },
-});
+const soloEmit = (userId, msg) => {
+  const c = clients.get(userId);
+  if (!c) return false;
+  send(c.ws, msg);
+  return true;
+};
+const solo = new SoloHub({ wallet, emit: soloEmit });
+const soloStars = new SoloHub({ wallet: stars, emit: soloEmit });
+const soloOf = (c) => (c.mode === 'stars' ? soloStars : solo);
 
 function send(ws, msg) {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
@@ -128,19 +142,23 @@ function leagueMsg(id) {
 }
 
 function lobbyPayload(userId) {
+  const mode = clients.get(userId)?.mode || 'demo';
   return {
     t: 'lobby',
-    balance: wallet.balance(userId),
+    mode,
+    starsOk: starsAllowed(userId),
+    stars: starsAllowed(userId) ? stars.balance(userId) : 0,
+    balance: mode === 'stars' ? stars.balance(userId) : wallet.balance(userId),
     bonus: wallet.bonusStatus(userId),
     stats: wallet.stats(userId),
     rank: rankOf(xpOf(wallet.users.get(userId))),
     prefs: wallet.prefs(userId),
-    rg: rg.brief(userId),
+    rg: rg.brief(userId, mode),
     meta: { ready: meta.readyCount(userId), caseReady: meta.caseStatus(userId).available, live: meta.liveFeed(10) },
     lg: { streak: !league.streak(userId).claimed },
     ann: admin.publicAnnouncement(),
     maint: admin.maintList(),
-    tables: [...tables.values()].filter((t) => !t.isPrivate).map((t) => t.summary()),
+    tables: [...tables.values()].filter((t) => !t.isPrivate && (t.cur || 'demo') === mode).map((t) => t.summary()),
   };
 }
 
@@ -170,7 +188,7 @@ function badgesAt(t) {
 }
 
 function tableMsg(t, userId) {
-  return { t: 'table', table: t.view(userId), balance: wallet.balance(userId), av: avatarsAt(t), lv: ranksAt(t), bd: badgesAt(t) };
+  return { t: 'table', table: t.view(userId), cur: t.cur || 'demo', balance: t.wallet.balance(userId), av: avatarsAt(t), lv: ranksAt(t), bd: badgesAt(t) };
 }
 
 function broadcastTable(table) {
@@ -239,6 +257,7 @@ setInterval(() => {
 }, 60 * 1000).unref();
 
 function joinTable(c, t) {
+  if ((t.cur || 'demo') !== (c.mode || 'demo')) throw new Error('Цей стіл в іншому режимі. Змініть режим у профілі');
   if (admin.isDown(t.game) && !t.seatOf(c.user.id)) throw new Error('Ця гра на технічному обслуговуванні. Спробуйте пізніше.');
   if (c.tableId && c.tableId !== t.id) leaveTable(c);
   t.join(c.user);
@@ -264,6 +283,7 @@ function handleSolo(c, msg) {
   const id = c.user.id;
   if (admin.isDown(msg.game) && msg.op !== 'leave') throw new Error('Ця гра на технічному обслуговуванні. Спробуйте пізніше.');
   if (c.tableId) leaveTable(c); // solo games and a seat at a table don't mix
+  const solo = soloOf(c);   // the hub of the current currency
   if (msg.game === 'rocket') return void solo.rocketOp(id, c.user.name, msg);
   if (msg.op === 'state' && SOLO_GAMES[msg.game]) return send(c.ws, solo.snapshot(id));
   if (PIT_GAMES.includes(msg.game)) return void solo.pit(id, msg);
@@ -294,6 +314,7 @@ function kick(userId, msg) {
   if (!c) return;
   leaveTable(c);
   solo.release(userId);
+  soloStars.release(userId);
   send(c.ws, msg);
   clients.delete(userId);
   clearTimeout(c.dropTimer);
@@ -319,7 +340,7 @@ function handleAdmin(c, msg) {
     case 'player':
       return reply('player', playerView(String(msg.id)));
     case 'adjust':   // step 1 of 2: validate and ask for confirmation, nothing is changed yet
-      return reply('adjustPending', { pending: admin.prepareAdjust(me, String(msg.id), msg.amount, msg.reason) });
+      return reply('adjustPending', { pending: admin.prepareAdjust(me, String(msg.id), msg.amount, msg.reason, msg.cur) });
     case 'adjustConfirm': {   // step 2 of 2
       const r = admin.confirmAdjust(me, String(msg.token));
       const target = clients.get(r.id);
@@ -393,9 +414,22 @@ function handleAdmin(c, msg) {
   }
 }
 
+const DEMO_ONLY = new Set(['bonus', 'league', 'streakClaim', 'leagueAck', 'quests', 'questClaim', 'case', 'caseOpen', 'friends', 'refClaim', 'createPrivate']);
+
 function handle(c, msg) {
   if (admin.isBanned(c.user.id)) throw new Error('Акаунт заблоковано');
+  // no free chips for real value: the rewards exist only in the demo currency
+  if (c.mode === 'stars' && DEMO_ONLY.has(msg.t)) throw new Error('Недоступно в ⭐-режимі');
   switch (msg.t) {
+    case 'mode': {
+      const mode = msg.mode === 'stars' ? 'stars' : 'demo';
+      if (mode === 'stars' && !starsAllowed(c.user.id)) throw new Error('⭐-режим поки що в тестуванні');
+      if (mode !== c.mode) {
+        if (c.tableId || soloOf(c).busy(c.user.id)) throw new Error('Спершу завершіть гру, потім змінюйте режим');
+        c.mode = mode;
+      }
+      return send(c.ws, lobbyPayload(c.user.id));
+    }
     case 'admin':
       if (!admin.isAdmin(c.user.id)) throw new Error('Немає доступу');
       return handleAdmin(c, msg);
@@ -440,7 +474,7 @@ function handle(c, msg) {
         rg.pause(id, msg.days);
         if (c.tableId) { leaveTable(c); send(c.ws, lobbyPayload(id)); }
       }
-      return send(c.ws, { t: 'rg', ...rg.state(id) });
+      return send(c.ws, { t: 'rg', ...rg.state(id, c.mode) });
     }
     case 'bonus':
       if (!wallet.claimBonus(c.user.id)) throw new Error('Бонус зараз недоступний');
@@ -549,9 +583,9 @@ wss.on('connection', (ws, req) => {
         clearTimeout(prev.dropTimer);
         prev.ws.removeAllListeners('close');
         prev.ws.close(4000, 'replaced');
-        c = { ws, user, tableId: prev.tableId };
+        c = { ws, user, tableId: prev.tableId, mode: prev.mode || 'demo' };
       } else {
-        c = { ws, user, tableId: null };
+        c = { ws, user, tableId: null, mode: 'demo' };
       }
       clients.set(user.id, c);
       rg.open(user.id);
@@ -587,6 +621,7 @@ wss.on('connection', (ws, req) => {
         rg.close(gone.user.id);
         clients.delete(gone.user.id);
         solo.release(gone.user.id);
+        soloStars.release(gone.user.id);
       }
     }, 20000);
   });

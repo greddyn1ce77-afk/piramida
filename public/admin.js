@@ -101,6 +101,7 @@
         <div class="adm-grid tight">
           <div class="adm-stat"><b>${fmt(p.balance)}</b><span>Баланс</span></div>
           <div class="adm-stat"><b class="${p.net < 0 ? 'neg' : 'pos'}">${sgn(p.net)}</b><span>Результат</span></div>
+          <div class="adm-stat"><b>${fmt(p.stars || 0)} ⭐</b><span>⭐-баланс (тест)</span></div>
           <div class="adm-stat"><b>${fmt(p.stats.hands)}</b><span>Роздач</span></div>
           <div class="adm-stat"><b>${fmt(p.stats.best)}</b><span>Найбільший виграш</span></div>
         </div>
@@ -108,12 +109,13 @@
       </div>
       <h3 class="adm-h">Фішки</h3>
       ${S.pend ? `<div class="adm-card adm-confirm"><b>Підтвердіть зміну балансу</b>
-        <div>${esc(S.pend.name)}: <b class="${S.pend.amount > 0 ? 'pos' : 'neg'}">${sgn(S.pend.amount)}</b></div>
+        <div>${esc(S.pend.name)}: <b class="${S.pend.amount > 0 ? 'pos' : 'neg'}">${sgn(S.pend.amount)}${S.pend.cur === 'stars' ? ' ⭐' : ''}</b></div>
         <div class="muted xs">Було ${fmt(S.pend.balance)} → стане ${fmt(S.pend.after)}</div>
         <div class="muted xs">Причина: ${esc(S.pend.reason)}</div>
         <div class="adm-btns"><button class="btn gold sm" id="admAdjOk">Підтвердити</button><button class="btn dark sm" id="admAdjNo">Скасувати</button></div></div>` : ''}
       <div class="adm-card">
         <div class="adm-search"><input id="admAmt" type="number" inputmode="numeric" placeholder="Сума" ><input id="admWhy" type="text" maxlength="100" placeholder="Причина"></div>
+        <div class="adm-search"><select id="admCur" aria-label="Валюта"><option value="demo">Демо-фішки</option><option value="stars">⭐ (тест)</option></select></div>
         <div class="adm-btns"><button class="btn gold sm" id="admGive">Видати</button><button class="btn dark sm" id="admTake">Забрати</button></div>
       </div>
       <h3 class="adm-h">Друзі (реферали)</h3>
@@ -300,7 +302,7 @@
         if (!n) return toast('Введіть суму');
         const amount = b.id === 'admGive' ? n : -n;
         if (String($('admWhy').value).trim().length < 3) return toast('Вкажіть причину');
-        adm('adjust', { id: S.pid, amount, reason: $('admWhy').value });   // step 1: the server asks for confirmation
+        adm('adjust', { id: S.pid, amount, reason: $('admWhy').value, cur: $('admCur').value });   // step 1: the server asks for confirmation
         break;
       }
       case 'admAdjOk': { const t = S.pend && S.pend.token; S.pend = null; if (t) adm('adjustConfirm', { token: t }); break; }

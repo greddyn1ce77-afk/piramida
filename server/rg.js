@@ -18,16 +18,16 @@ class ResponsibleGaming {
   constructor(wallet, now = () => Date.now()) {
     this.wallet = wallet;
     this.now = now;
-    wallet.onMoney = (id, delta, reason) => this._money(id, delta, reason);
+    wallet.onMoney = (id, delta, reason, cur) => this._money(id, delta, reason, cur);
   }
 
   _rg(id) {
     const u = this.wallet.get(id);
     const now = this.now();
     const day = calendar(now).day;
-    const r = (u.rg = u.rg || { lim: { loss: null, mins: null }, pend: {}, pause: 0, day, net: 0, ms: 0, sess: null });
+    const r = (u.rg = u.rg || { lim: { loss: null, mins: null }, pend: {}, pause: 0, day, net: 0, snet: 0, ms: 0, sess: null });
     if (r.day !== day) {              // a new Kyiv day: the counters start over
-      r.day = day; r.net = 0; r.ms = 0;
+      r.day = day; r.net = 0; r.snet = 0; r.ms = 0;
       if (r.sess) r.sess = now - (DAY_MS - calendar(now).dayMs);   // the open session continues from midnight
     }
     for (const k of ['loss', 'mins']) {   // delayed increases that have matured
@@ -37,10 +37,10 @@ class ResponsibleGaming {
     return r;
   }
 
-  _money(id, delta, reason) {
+  _money(id, delta, reason, cur = 'demo') {
     if (!SPEND.has(reason) && !RETURN.has(reason)) return;
     const r = this._rg(id);
-    r.net -= delta;                   // take → delta < 0 → net grows
+    if (cur === 'stars') r.snet = (r.snet || 0) - delta; else r.net -= delta;   // take → delta < 0 → spend grows
     this.wallet._save(id);
   }
 
@@ -52,25 +52,27 @@ class ResponsibleGaming {
 
   _usedMs(r) { return r.ms + (r.sess ? Math.max(0, this.now() - r.sess) : 0); }
 
-  state(id) {
+  state(id, cur = 'demo') {
     const r = this._rg(id), now = this.now();
+    const net = cur === 'stars' ? (r.snet || 0) : r.net;
     return {
       loss: r.lim.loss, mins: r.lim.mins,
       pend: Object.fromEntries(Object.entries(r.pend).map(([k, p]) => [k, { v: p.v, at: p.at, when: fmtTime(p.at) }])),
       pause: r.pause > now ? r.pause : 0, pauseText: r.pause > now ? fmtTime(r.pause) : '',
-      usedLoss: Math.max(0, Math.floor(r.net)), usedMins: Math.floor(this._usedMs(r) / 60000),
+      usedLoss: Math.max(0, Math.floor(net)), usedMins: Math.floor(this._usedMs(r) / 60000),
     };
   }
 
   // throws when the player may not start new play right now
-  check(id) {
+  check(id, cur = 'demo') {
     const r = this._rg(id), now = this.now();
+    const net = cur === 'stars' ? (r.snet || 0) : r.net;
     if (r.pause > now) throw new Error(`Ви взяли паузу до ${fmtTime(r.pause)}`);
-    if (r.lim.loss != null && r.net >= r.lim.loss) throw new Error('Денний ліміт збитків вичерпано. Повертайтеся завтра');
+    if (r.lim.loss != null && net >= r.lim.loss) throw new Error('Денний ліміт збитків вичерпано. Повертайтеся завтра');
     if (r.lim.mins != null && this._usedMs(r) >= r.lim.mins * 60000) throw new Error('Денний ліміт часу вичерпано. Повертайтеся завтра');
   }
 
-  blocked(id) { try { this.check(id); return false; } catch { return true; } }
+  blocked(id, cur = 'demo') { try { this.check(id, cur); return false; } catch { return true; } }
 
   // v = null removes the limit
   set(id, patch) {
@@ -101,9 +103,9 @@ class ResponsibleGaming {
     return this.state(id);
   }
 
-  brief(id) {
-    const s = this.state(id);
-    return { pause: s.pause ? s.pauseText : '', limited: this.blocked(id) && !s.pause };
+  brief(id, cur = 'demo') {
+    const s = this.state(id, cur);
+    return { pause: s.pause ? s.pauseText : '', limited: this.blocked(id, cur) && !s.pause };
   }
 }
 

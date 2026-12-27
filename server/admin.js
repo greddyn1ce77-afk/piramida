@@ -162,7 +162,7 @@ class Admin {
     const by = u.ref?.by;
     const kids = u.kids || [];
     return {
-      id, name: u.name || id, balance: u.balance || 0, created: u.created || 0, seen: u.seen || 0, online: !!online,
+      id, name: u.name || id, balance: u.balance || 0, stars: Math.floor(u.stars || 0), created: u.created || 0, seen: u.seen || 0, online: !!online,
       stats: u.stats || { hands: 0, wins: 0, best: 0 }, net: Math.round(u.net || 0),
       history: (u.history || []).slice(0, 15),
       ref: { by: by || null, byName: by ? this.wallet.users.get(by)?.name || by : null, kids: kids.length, active: kids.filter((k) => k.q).length, total: Math.floor(u.refTotal || 0), balance: Math.floor(u.refBal || 0) },
@@ -170,20 +170,23 @@ class Admin {
     };
   }
 
-  adjust(adminId, id, amount, reason) {
+  adjust(adminId, id, amount, reason, cur = 'demo') {
+    const w = cur === 'stars' ? this.wallet.stars : this.wallet;
     const u = this.wallet.users.get(id);
     if (!u) throw new Error('Гравця не знайдено');
     amount = Math.trunc(Number(amount));
     if (!amount || Math.abs(amount) > 1000000) throw new Error('Сума від 1 до 1 000 000 (мінус — забрати)');
     const why = `admin:${String(reason || '').trim().slice(0, 60)}`;   // the ledger keeps the reason
-    if (amount > 0) this.wallet.give(id, amount, why);
-    else amount = -this.wallet.take(id, -amount, why);
-    this.log(adminId, amount > 0 ? 'give' : 'take', id, { amount, reason: String(reason || '').slice(0, 100), balance: this.wallet.balance(id) });
-    return { amount, balance: this.wallet.balance(id) };
+    if (amount > 0) w.give(id, amount, why);
+    else amount = -w.take(id, -amount, why);
+    this.log(adminId, amount > 0 ? 'give' : 'take', id, { amount, cur, reason: String(reason || '').slice(0, 100), balance: w.balance(id) });
+    return { amount, balance: w.balance(id), cur };
   }
 
   // Manual balance changes take two steps: prepare (validated, needs a reason) → confirm with the token.
-  prepareAdjust(adminId, id, amount, reason) {
+  prepareAdjust(adminId, id, amount, reason, cur = 'demo') {
+    cur = cur === 'stars' ? 'stars' : 'demo';
+    const w = cur === 'stars' ? this.wallet.stars : this.wallet;
     const u = this.wallet.users.get(id);
     if (!u) throw new Error('Гравця не знайдено');
     amount = Math.trunc(Number(amount));
@@ -193,16 +196,17 @@ class Admin {
     const token = crypto.randomBytes(9).toString('hex');
     this._pending = this._pending || new Map();
     for (const [t, p] of this._pending) if (p.exp < this.now()) this._pending.delete(t);
-    this._pending.set(token, { adminId, id, amount, reason, exp: this.now() + 2 * 60 * 1000 });
-    const after = Math.max(0, Math.floor(u.balance) + amount);
-    return { token, id, name: u.name || id, amount, reason, balance: Math.floor(u.balance), after };
+    this._pending.set(token, { adminId, id, amount, reason, cur, exp: this.now() + 2 * 60 * 1000 });
+    const bal = w.balance(id);
+    const after = Math.max(0, bal + amount);
+    return { token, id, name: u.name || id, amount, reason, cur, balance: bal, after };
   }
 
   confirmAdjust(adminId, token) {
     const p = this._pending?.get(token);
     if (!p || p.adminId !== adminId || p.exp < this.now()) throw new Error('Підтвердження застаріло, почніть спочатку');
     this._pending.delete(token);
-    const r = this.adjust(adminId, p.id, p.amount, p.reason);
+    const r = this.adjust(adminId, p.id, p.amount, p.reason, p.cur);
     return { id: p.id, ...r };
   }
 

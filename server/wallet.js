@@ -32,6 +32,7 @@ class Wallet {
     this.dbError = null;
     this.lastCommit = 0;
     this.onMoney = null;
+    this.stars = new StarsWallet(this);
     if (file && fs.existsSync(file)) {
       try {
         for (const [id, u] of Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')))) { u.balance = Math.floor(Number(u.balance) || 0); this.users.set(id, u); }
@@ -143,10 +144,11 @@ class Wallet {
 
   // ---------- persistence ----------
 
-  _entry(id, delta, after, reason) {
+  // cur 'stars': the ⭐ balance is kept in the same user record and in the same ledger, under the id "<id>#star"
+  _entry(id, delta, after, reason, cur = 'demo') {
     if (!delta) return;
-    if (this.onMoney) { try { this.onMoney(id, delta, reason); } catch (e) { console.error('onMoney failed', e.message); } }
-    if (this.store) this._queue.push({ ts: Date.now(), id, delta, after, reason });
+    if (this.onMoney) { try { this.onMoney(id, delta, reason, cur); } catch (e) { console.error('onMoney failed', e.message); } }
+    if (this.store) this._queue.push({ ts: Date.now(), id: cur === 'stars' ? `${id}#star` : id, delta, after, reason });
   }
 
   // ids = the users that changed; without ids every user is checked (rare callers that touch several users)
@@ -275,4 +277,40 @@ class Wallet {
   }
 }
 
-module.exports = { Wallet, START_BALANCE };
+// The ⭐ balance (Telegram Stars, 1 ⭐ = 1 chip). Same API as Wallet for the games, but it only touches u.stars, keeps its own
+// statistics and never fires the demo hooks (tasks, league, XP, referrals): real value is not handed out for free.
+class StarsWallet {
+  constructor(parent) { this.p = parent; this.cur = 'stars'; this.guard = null; this.blocked = null; }
+  get users() { return this.p.users; }
+  get(id) { const u = this.p.get(id); if (typeof u.stars !== 'number') u.stars = 0; return u; }
+  balance(id) { return Math.floor(this.get(id).stars); }
+  take(id, amount, reason = 'game') {
+    const u = this.get(id);
+    const n = Math.min(Math.floor(amount), Math.floor(u.stars));
+    if (!(n > 0)) return 0;
+    u.stars -= n;
+    this.p._entry(id, -n, u.stars, reason, 'stars');
+    this.p._save(id);
+    return n;
+  }
+  give(id, amount, reason = 'game') {
+    const u = this.get(id);
+    amount = Math.floor(amount);
+    if (!(amount > 0)) return;
+    u.stars += amount;
+    this.p._entry(id, amount, u.stars, reason, 'stars');
+    this.p._save(id);
+  }
+  recordHand(id, entry) {
+    const u = this.get(id);
+    const st = (u.sst = u.sst || { hands: 0, wins: 0, net: 0 });
+    st.hands++;
+    if (entry.delta > 0) st.wins++;
+    st.net += entry.delta;
+    this.p._save(id);
+    if (this.p.onStarsHand) { try { this.p.onStarsHand(id, entry); } catch (e) { console.error('onStarsHand failed', e.message); } }
+  }
+  _save(...ids) { this.p._save(...ids); }
+}
+
+module.exports = { Wallet, StarsWallet, START_BALANCE };

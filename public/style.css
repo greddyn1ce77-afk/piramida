@@ -1149,3 +1149,10 @@ body.at-table .bg { display: none; }
 .ach-b.off { color: rgba(255,255,255,.35); background: rgba(255,255,255,.06); border: 1px dashed rgba(255,255,255,.18); }
 .bd-pin { position: absolute; right: -4px; bottom: -4px; z-index: 3; line-height: 0; }
 .bd-pin .ach-b { box-shadow: 0 0 0 2px #0b0a09; }
+
+/* ⭐ mode (test): no free rewards, so their entry points are hidden */
+body.mode-stars .b-case, body.mode-stars .b-friends, body.mode-stars .b-quests, body.mode-stars .b-league,
+body.mode-stars [data-tab="quests"], body.mode-stars [data-tab="friends"], body.mode-stars #bonusBtn, body.mode-stars #bonusNote,
+body.mode-stars #createPrivBtn { display: none !important; }
+body.mode-stars .pf-bal .hb-label { color: #f1d28a; }
+body.mode-stars .hb-num .chip.lg { filter: hue-rotate(190deg) saturate(1.3); }

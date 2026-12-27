@@ -521,6 +521,12 @@ class SoloHub {
   }
 
   // drop per-user state when nobody is playing (called when the client leaves for good)
+  // an unfinished round that settles later (ladder, trade, crash, a rocket bet): the player must not switch currency now
+  busy(id) {
+    const u = this.users.get(id);
+    return !!((u && (u.crash || u.trade || u.mines || u.hilo || u.tower)) || this.rocket._mine(id));
+  }
+
   release(id) {
     this.rocket.leave(id);
     const u = this.users.get(id);

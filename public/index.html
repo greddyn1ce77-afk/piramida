@@ -59,7 +59,7 @@
             </div>
           </div>
           <div class="pf-bal">
-            <span class="hb-label">Демо-баланс</span>
+            <span class="hb-label js-bal-label">Демо-баланс</span>
             <div class="hb-num"><span class="chip lg"></span><b class="js-balance">—</b></div>
           </div>
         </div>
@@ -421,7 +421,7 @@
         </div>
         <div class="rank-ladder" id="rankLadder"></div>
         <div class="pf-bal">
-          <span class="hb-label">Демо-баланс</span>
+          <span class="hb-label js-bal-label">Демо-баланс</span>
           <div class="hb-num"><span class="chip lg"></span><b class="js-balance">—</b></div>
         </div>
       </section>
@@ -433,6 +433,11 @@
       <div class="pref-row">
         <div><b>Чат за столом</b><div class="muted xs">Повідомлення й бульбашки над гравцями</div></div>
         <button class="btn sm ghost" id="chatToggle">Вимкнути чат</button>
+      </div>
+
+      <div class="pref-row hidden" id="modeRow">
+        <div><b>Режим гри</b><div class="muted xs" id="modeNote">Демо: безкоштовні фішки</div></div>
+        <button class="btn sm gold" id="modeBtn">Перейти на ⭐ (тест)</button>
       </div>
 
       <div class="pref-row">
