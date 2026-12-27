@@ -11,7 +11,7 @@
   const ACTION = {
     give: 'Видано фішки', take: 'Забрано фішки', ban: 'Бан', unban: 'Розбан', maint_on: 'Гру вимкнено', maint_off: 'Гру увімкнено',
     economy: 'Змінено економіку', economy_reset: 'Економіку скинуто', ann_on: 'Оголошення показано', ann_off: 'Оголошення вимкнено',
-    broadcast: 'Розсилка', close_table: 'Закрито стіл',
+    broadcast: 'Розсилка', close_table: 'Закрито стіл', refund: 'Повернення ⭐', webhook_set: 'Вебхук платежів',
   };
   const METRICS = [['hands', 'Роздачі'], ['turnover', 'Оборот'], ['profit', 'Прибуток'], ['new', 'Нові'], ['active', 'Активні']];
 
@@ -223,8 +223,24 @@
       <div class="flag-pl">${x.players.map((p) => `<button class="btn sm ghost" data-pl="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div></div>`).join('');
   }
 
-  const VIEWS = { overview: vOverview, players: vPlayers, tables: vTables, economy: vEconomy, ann: vAnn, bc: vBc, flags: vFlags, log: vLog };
-  const LOAD = { overview: ['overview'], players: ['players'], tables: ['tables'], economy: ['economy'], ann: ['announcement'], bc: ['bcStatus'], flags: ['flags'], log: ['log'] };
+  function vPay() {
+    const w = S.data.tgInfo?.info;
+    const p = S.data.payments;
+    const wh = !w ? '<span class="muted">Завантаження…</span>'
+      : w.ours ? `<b class="pos">Платежі підключено</b> · у черзі: ${fmt(w.pending)}${w.lastError ? `<br><span class="neg xs">Остання помилка: ${esc(w.lastError)}</span>` : ''}`
+      : w.host ? `<b class="neg">На боті інший вебхук: ${esc(w.host)}</b><br><span class="muted xs">Заміна зупинить те, що його використовує.</span>`
+      : '<b>Вебхука немає</b> · бот нічого не слухає';
+    const btn = !w || w.ours ? '' : w.host
+      ? '<button class="btn dark sm" id="admWhForce">Замінити вебхук</button>'
+      : '<button class="btn gold sm" id="admWhSet">Увімкнути платежі Stars</button>';
+    return `<div class="adm-card"><div>${wh}</div><div class="adm-btns">${btn}<button class="btn ghost sm" id="admWhRefresh">Оновити</button></div></div>
+      <h3 class="adm-h">Платежі${p ? ` · разом ${fmt(p.total)} ⭐` : ''}</h3>
+      <div class="adm-card">${p ? (p.items.map((x) => `<div class="adm-log"><b>${esc(x.name)}: +${fmt(x.amount)} ⭐</b>${x.status === 'refunded' ? ' <span class="muted">(повернено)</span>' : ''}<small>${dt(x.ts)}</small>
+        ${x.status === 'paid' ? `<button class="btn sm ghost" data-refund="${esc(x.charge)}">Повернути</button>` : ''}</div>`).join('') || '<span class="muted">Платежів ще не було</span>') : '<span class="muted">Завантаження…</span>'}</div>`;
+  }
+
+  const VIEWS = { pay: vPay, overview: vOverview, players: vPlayers, tables: vTables, economy: vEconomy, ann: vAnn, bc: vBc, flags: vFlags, log: vLog };
+  const LOAD = { pay: ['tgInfo', 'payments'], overview: ['overview'], players: ['players'], tables: ['tables'], economy: ['economy'], ann: ['announcement'], bc: ['bcStatus'], flags: ['flags'], log: ['log'] };
 
   function render() {
     // keep typing intact: don't redraw a text field the admin is editing
@@ -247,7 +263,7 @@
     if (m.done) toast(m.done);
     if (m.op === 'adjustPending') { S.pend = m.pending; render(); return; }
     if (m.op === 'player') S.pend = null;
-    const k = { flags: 'flags', overview: 'overview', players: 'players', player: 'player', tables: 'tables', economy: 'economy', announcement: 'ann', bcPreview: 'bcPreview', bcStatus: 'bcStatus', log: 'log' }[m.op];
+    const k = { flags: 'flags', overview: 'overview', players: 'players', player: 'player', tables: 'tables', economy: 'economy', announcement: 'ann', bcPreview: 'bcPreview', bcStatus: 'bcStatus', log: 'log', tgInfo: 'tgInfo', payments: 'payments' }[m.op];
     if (m.op === 'bcTested') { toast('Тест надіслано вам у Telegram'); S.tested = true; return; }
     if (!k) return;
     if (m.op === 'announcement') S.data.ann = m.ann;
@@ -292,9 +308,13 @@
     if (b.dataset.pl) { S.pid = b.dataset.pl; adm('player', { id: b.dataset.pl }); return; }
     if (b.dataset.m) { S.metric = b.dataset.m; render(); return; }
     if (b.dataset.maint) { adm('maint', { game: b.dataset.maint, on: b.dataset.on === '1' }); return; }
+    if (b.dataset.refund) { armed(b, 'Точно повернути?', () => adm('refund', { charge: b.dataset.refund })); return; }
     if (b.dataset.close) { armed(b, 'Точно закрити?', () => adm('closeTable', { id: b.dataset.close })); return; }
     if (b.dataset.cdel !== undefined) { if (S.draft.caseItems.length > 2) { S.draft.caseItems.splice(+b.dataset.cdel, 1); render(); } else toast('Мінімум 2 призи'); return; }
     switch (b.id) {
+      case 'admWhSet': adm('tgWebhook', { origin: location.origin }); break;
+      case 'admWhForce': armed(b, 'Точно замінити?', () => adm('tgWebhook', { origin: location.origin, force: true })); break;
+      case 'admWhRefresh': adm('tgInfo'); adm('payments'); break;
       case 'admQGo': adm('players', { q: S.q }); break;
       case 'admPBack': S.pid = null; adm('players', { q: S.q }); render(); break;
       case 'admGive': case 'admTake': {

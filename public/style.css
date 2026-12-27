@@ -1156,3 +1156,5 @@ body.mode-stars [data-tab="quests"], body.mode-stars [data-tab="friends"], body.
 body.mode-stars #createPrivBtn { display: none !important; }
 body.mode-stars .pf-bal .hb-label { color: #f1d28a; }
 body.mode-stars .hb-num .chip.lg { filter: hue-rotate(190deg) saturate(1.3); }
+
+.dep-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }

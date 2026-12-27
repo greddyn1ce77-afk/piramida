@@ -422,6 +422,14 @@
       case 'admin':
         window.PiramidaAdmin?.onMessage(m);
         break;
+      case 'invoice':   // Telegram shows its own payment sheet; the credit arrives from the server as `deposited`
+        if (tg?.openInvoice) tg.openInvoice(m.link, (st) => { if (st === 'paid') toast('Оплачено. Зараховуємо ⭐…'); else if (st === 'failed') toast('Оплата не пройшла'); });
+        else toast('Оплата працює лише всередині Telegram');
+        break;
+      case 'deposited':
+        toast(`+${fmt(m.amount)} ⭐ зараховано`);
+        haptic('success');
+        break;
       case 'rg':
         state.rgFull = m;
         renderRg();
@@ -2039,11 +2047,13 @@
     document.body.classList.toggle('mode-stars', st);
     document.querySelectorAll('.js-bal-label').forEach((el) => { el.textContent = st ? 'Баланс ⭐ (тест)' : 'Демо-баланс'; });
     $('modeRow').classList.toggle('hidden', !m.starsOk);
+    $('depRow').classList.toggle('hidden', !m.starsOk);
     if (m.starsOk) {
       $('modeNote').textContent = st ? `⭐-режим (тест): баланс ${fmt(m.stars)} ⭐, без бонусів і завдань` : `Демо: безкоштовні фішки. На ⭐-рахунку ${fmt(m.stars)}`;
       $('modeBtn').textContent = st ? 'Повернутись у демо' : 'Перейти на ⭐ (тест)';
     }
   }
+  document.querySelectorAll('[data-dep]').forEach((b) => b.addEventListener('click', () => { tap(); send({ t: 'deposit', amount: Number(b.dataset.dep) }); }));
   $('modeBtn').addEventListener('click', () => { tap(); send({ t: 'mode', mode: state.mode === 'stars' ? 'demo' : 'stars' }); });
 
   function renderRgBrief(b) {

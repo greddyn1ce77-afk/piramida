@@ -19,6 +19,7 @@ const { Meta } = require('./meta');
 const { Admin } = require('./admin');
 const { ResponsibleGaming } = require('./rg');
 const { League } = require('./league');
+const { Payments } = require('./payments');
 const { cleanPhoto } = require('./auth');
 const { xpOf, rankOf } = require('./rank');
 
@@ -65,6 +66,19 @@ async function tgSend(chatId, text) {
   }
 }
 
+// Telegram Bot API call that returns the result or throws the Telegram error text (the token never leaves this function)
+async function tgApi(method, body) {
+  if (!BOT_TOKEN) throw new Error('BOT_TOKEN не задано');
+  const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}),
+    signal: AbortSignal.timeout(8000),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!j.ok) throw new Error(j.description || `Telegram ${r.status}`);
+  return j.result;
+}
+const WEBHOOK_SECRET = process.env.TG_WEBHOOK_SECRET || (BOT_TOKEN ? crypto.createHash('sha256').update('wh:' + BOT_TOKEN).digest('hex').slice(0, 48) : '');
+
 // the admin panel: ADMIN_IDS="728154755,123456" (Telegram ids, comma separated)
 const admin = new Admin({ wallet, meta, file: path.join(DATA_DIR, 'admin.json'), adminIds: process.env.ADMIN_IDS, tgSend });
 // weekly league, login streak and achievements
@@ -109,6 +123,16 @@ const stars = wallet.stars;
 stars.guard = (id) => rg.check(id, 'stars');
 stars.blocked = (id) => rg.blocked(id, 'stars');
 const starsAllowed = (id) => process.env.STARS_PUBLIC === '1' || admin.isAdmin(id);
+const payments = new Payments({
+  wallet, api: tgApi, secret: crypto.createHash('sha256').update('pay:' + (BOT_TOKEN || 'dev')).digest('hex'),
+  allowed: starsAllowed, log: (...a) => admin.log(...a),
+  onDeposit: (id, amount) => {
+    const c = clients.get(id);
+    if (!c) return;
+    send(c.ws, { t: 'deposited', amount });
+    if (!c.tableId) send(c.ws, lobbyPayload(id));
+  },
+});
 
 const tables = new Map(
   TABLE_DEFS.map((d) => [d.id, new GAMES[d.game]({ ...d, wallet, onChange: broadcastTable, onChat: broadcastChat,
@@ -328,6 +352,14 @@ function tableInfo(t) {
   };
 }
 
+// what the admin may see about the bot's webhook (never the secret; only the host of the url)
+function webhookView(i) {
+  let host = '';
+  try { host = i.url ? new URL(i.url).host : ''; } catch { host = '?'; }
+  const ours = !!i.url && i.url.endsWith('/tg/webhook');
+  return { host, ours, pending: i.pending_update_count || 0, lastError: i.last_error_message || '', lastErrorTs: (i.last_error_date || 0) * 1000, allowed: i.allowed_updates || [] };
+}
+
 function handleAdmin(c, msg) {
   const me = c.user.id;
   const reply = (op, data = {}) => send(c.ws, { t: 'admin', op, ...data });
@@ -407,6 +439,30 @@ function handleAdmin(c, msg) {
       return reply('bcStatus', { status: admin.bcStart(me, msg.text, msg.confirm) });
     case 'bcStatus':
       return reply('bcStatus', { status: admin.bcStatus() });
+    case 'payments':
+      return reply('payments', payments.list());
+    case 'tgInfo':
+      return tgApi('getWebhookInfo').then((i) => reply('tgInfo', { info: webhookView(i) })).catch((e) => send(c.ws, { t: 'error', message: e.message }));
+    case 'tgWebhook': {   // an explicit, admin-only switch: nothing touches the bot's webhook until this is pressed
+      const base = process.env.PUBLIC_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : String(msg.origin || ''));
+      if (!/^https:\/\/[a-z0-9.-]+$/i.test(base)) throw new Error('Не вдалося визначити https-адресу застосунку');
+      const url = base + '/tg/webhook';
+      return (async () => {
+        const cur = await tgApi('getWebhookInfo');
+        if (cur.url && cur.url !== url && !msg.force) throw new Error(`На боті вже стоїть інший вебхук (${new URL(cur.url).host}). Заміна зупинить його роботу — підтвердіть її окремо.`);
+        await tgApi('setWebhook', { url, secret_token: WEBHOOK_SECRET, allowed_updates: ['message', 'pre_checkout_query'], drop_pending_updates: false });
+        admin.log(me, 'webhook_set', null, { host: new URL(url).host, replaced: cur.url ? new URL(cur.url).host : '' });
+        reply('tgInfo', { info: webhookView(await tgApi('getWebhookInfo')), done: 'Вебхук для платежів увімкнено' });
+      })().catch((e) => send(c.ws, { t: 'error', message: e.message }));
+    }
+    case 'refund':
+      return payments.refund(me, String(msg.charge))
+        .then((r) => {
+          const t = clients.get(r.id);
+          if (t && !t.tableId) send(t.ws, lobbyPayload(r.id));
+          reply('payments', { ...payments.list(), done: `Повернено ${r.amount} ⭐` });
+        })
+        .catch((e) => send(c.ws, { t: 'error', message: e.message }));
     case 'log':
       return reply('log', { items: admin.logList(100) });
     default:
@@ -430,6 +486,11 @@ function handle(c, msg) {
       }
       return send(c.ws, lobbyPayload(c.user.id));
     }
+    case 'deposit':   // ⭐ top-up: returns an invoice link that the Mini App opens with Telegram.WebApp.openInvoice
+      if (!starsAllowed(c.user.id)) throw new Error('Поповнення ⭐ поки що в тестуванні');
+      return payments.createInvoice(c.user.id, msg.amount)
+        .then((link) => send(c.ws, { t: 'invoice', link, amount: Number(msg.amount) }))
+        .catch((e) => send(c.ws, { t: 'error', message: e.message }));
     case 'admin':
       if (!admin.isAdmin(c.user.id)) throw new Error('Немає доступу');
       return handleAdmin(c, msg);
@@ -515,6 +576,26 @@ function handle(c, msg) {
 const app = express();
 app.disable('x-powered-by');
 app.get('/health', (_req, res) => res.json({ ok: true }));
+// Telegram → us: only payment events matter here (pre_checkout_query, successful_payment); everything else is acknowledged and ignored.
+app.post('/tg/webhook', express.json({ limit: '100kb' }), async (req, res) => {
+  const got = String(req.get('x-telegram-bot-api-secret-token') || '');
+  if (!WEBHOOK_SECRET || got.length !== WEBHOOK_SECRET.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(WEBHOOK_SECRET))) return res.sendStatus(403);
+  const u = req.body || {};
+  try {
+    if (u.pre_checkout_query) {
+      const q = u.pre_checkout_query;
+      const r = payments.preCheckout(q);
+      await tgApi('answerPreCheckoutQuery', r.ok ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: r.error });
+    } else if (u.message?.successful_payment) {
+      payments.paid(u.message.from, u.message.successful_payment);
+    }
+    res.sendStatus(200);
+  } catch (e) {
+    console.error('tg webhook failed:', e.message);
+    // a failed credit must be retried by Telegram (the charge id makes a retry safe); a failed answer cannot be fixed by a retry
+    res.sendStatus(u.message?.successful_payment ? 500 : 200);
+  }
+});
 // Never let Telegram's webview keep a stale client: index.html is always revalidated and
 // points to versioned app.js/style.css, so every deploy is picked up on the next open.
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
