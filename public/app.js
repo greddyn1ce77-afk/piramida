@@ -2049,11 +2049,16 @@
     const st = state.mode === 'stars';
     document.body.classList.toggle('mode-stars', st);
     document.querySelectorAll('.js-bal-label').forEach((el) => { el.textContent = st ? 'Баланс ⭐ (тест)' : 'Демо-баланс'; });
-    $('modeRow').classList.toggle('hidden', !m.starsOk);
+    $('modeSeg').classList.toggle('hidden', !m.starsOk);
     $('depRow').classList.toggle('hidden', !m.starsOk);
     if (m.starsOk) {
-      $('modeNote').textContent = st ? `⭐-режим (тест): баланс ${fmt(m.stars)} ⭐, без бонусів і завдань` : `Демо: безкоштовні фішки. На ⭐-рахунку ${fmt(m.stars)}`;
-      $('modeBtn').textContent = st ? 'Повернутись у демо' : 'Перейти на ⭐ (тест)';
+      $('segDemo').textContent = fmt(m.demo);
+      $('segStars').textContent = fmt(m.stars);
+      document.querySelectorAll('#modeSeg [data-mode]').forEach((b) => {
+        const on = b.dataset.mode === state.mode;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
     }
   }
   document.querySelectorAll('[data-dep]').forEach((b) => b.addEventListener('click', () => { tap(); send({ t: 'deposit', amount: Number(b.dataset.dep) }); }));
@@ -2072,7 +2077,12 @@
     box.classList.remove('hidden');
   }
   $('tonBox').addEventListener('click', (e) => { const b = e.target.closest('[data-copy]'); if (b) { tap(); copyText(b.dataset.copy, 'Скопійовано'); } });
-  $('modeBtn').addEventListener('click', () => { tap(); send({ t: 'mode', mode: state.mode === 'stars' ? 'demo' : 'stars' }); });
+  $('modeSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mode]');
+    if (!b || b.dataset.mode === state.mode) return;
+    tap();
+    send({ t: 'mode', mode: b.dataset.mode });
+  });
 
   function renderRgBrief(b) {
     const el = $('rgBanner');

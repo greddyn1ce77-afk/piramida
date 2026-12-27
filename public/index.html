@@ -58,6 +58,10 @@
               <div class="xp-bar"><i class="js-xp-fill"></i></div>
             </div>
           </div>
+          <div class="mode-seg hidden" id="modeSeg" role="tablist" aria-label="Режим гри">
+            <button type="button" data-mode="demo" role="tab"><span>Демо</span><b id="segDemo">—</b></button>
+            <button type="button" data-mode="stars" role="tab"><span>⭐ Основний</span><b id="segStars">—</b></button>
+          </div>
           <div class="pf-bal">
             <span class="hb-label js-bal-label">Демо-баланс</span>
             <div class="hb-num"><span class="chip lg"></span><b class="js-balance">—</b></div>
@@ -434,11 +438,6 @@
       <div class="pref-row">
         <div><b>Чат за столом</b><div class="muted xs">Повідомлення й бульбашки над гравцями</div></div>
         <button class="btn sm ghost" id="chatToggle">Вимкнути чат</button>
-      </div>
-
-      <div class="pref-row hidden" id="modeRow">
-        <div><b>Режим гри</b><div class="muted xs" id="modeNote">Демо: безкоштовні фішки</div></div>
-        <button class="btn sm gold" id="modeBtn">Перейти на ⭐ (тест)</button>
       </div>
 
       <div class="pref-row hidden" id="depRow">

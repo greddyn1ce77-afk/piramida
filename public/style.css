@@ -1161,3 +1161,9 @@ body.mode-stars .hb-num .chip.lg { filter: hue-rotate(190deg) saturate(1.3); }
 .ton-box { display: block; }
 .ton-line { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
 .ton-line code { font-size: 11px; word-break: break-all; flex: 1 1 140px; background: rgba(255,255,255,.06); padding: 4px 6px; border-radius: 6px; }
+
+/* demo / ⭐ switch on the home card */
+.mode-seg { display: flex; gap: 4px; margin-top: 12px; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid var(--line); }
+.mode-seg button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 4px; border: 0; border-radius: 9px; background: transparent; color: var(--muted, #a99b7e); font: inherit; font-size: 12px; cursor: pointer; }
+.mode-seg button b { font-size: 14px; color: inherit; }
+.mode-seg button.on { background: linear-gradient(180deg, #e7c77a, #b98f3e); color: #1a1409; font-weight: 700; }

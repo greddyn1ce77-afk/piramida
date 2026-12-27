@@ -178,6 +178,7 @@ function lobbyPayload(userId) {
     mode,
     starsOk: starsAllowed(userId),
     stars: starsAllowed(userId) ? stars.balance(userId) : 0,
+    demo: wallet.balance(userId),
     balance: mode === 'stars' ? stars.balance(userId) : wallet.balance(userId),
     bonus: wallet.bonusStatus(userId),
     stats: wallet.stats(userId),
