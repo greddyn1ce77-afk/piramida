@@ -223,6 +223,15 @@
       <div class="flag-pl">${x.players.map((p) => `<button class="btn sm ghost" data-pl="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div></div>`).join('');
   }
 
+  function tonCard(t) {
+    if (!t) return '';
+    if (!t.enabled) return '<div class="adm-card"><b>TON-поповнення вимкнено</b><div class="muted xs">Задайте змінну TON_ADDRESS (адреса гаманця-одержувача) на Railway.</div></div>';
+    return `<div class="adm-card"><b class="${t.lastError ? 'neg' : 'pos'}">TON-поповнення ${t.lastError ? 'з помилкою: ' + esc(t.lastError) : 'працює'}</b>
+      <div class="muted xs">Курс: ${t.tonUsd ? '1 TON = $' + t.tonUsd.toFixed(2) : 'ще не отримано'} · 1 ⭐ = $${t.starUsd} · мінімум ${t.minTon} TON · остання перевірка ${t.lastScan ? ago(t.lastScan) : '—'}</div>
+      ${t.unmatched.length ? '<div class="muted xs">Не зараховано:</div>' + t.unmatched.map((u) => `<div class="adm-log"><b>${u.ton.toFixed(3)} TON</b> · ${esc(u.why)}${u.comment ? ` · «${esc(u.comment)}»` : ''}<small>${esc(u.hash.slice(0, 12))}…</small></div>`).join('') : ''}
+      <div class="adm-btns"><button class="btn ghost sm" id="admTonScan">Перевірити зараз</button></div></div>`;
+  }
+
   function vPay() {
     const w = S.data.tgInfo?.info;
     const p = S.data.payments;
@@ -234,9 +243,10 @@
       ? '<button class="btn dark sm" id="admWhForce">Замінити вебхук</button>'
       : '<button class="btn gold sm" id="admWhSet">Увімкнути платежі Stars</button>';
     return `<div class="adm-card"><div>${wh}</div><div class="adm-btns">${btn}<button class="btn ghost sm" id="admWhRefresh">Оновити</button></div></div>
+      ${tonCard(p?.ton)}
       <h3 class="adm-h">Платежі${p ? ` · разом ${fmt(p.total)} ⭐` : ''}</h3>
-      <div class="adm-card">${p ? (p.items.map((x) => `<div class="adm-log"><b>${esc(x.name)}: +${fmt(x.amount)} ⭐</b>${x.status === 'refunded' ? ' <span class="muted">(повернено)</span>' : ''}<small>${dt(x.ts)}</small>
-        ${x.status === 'paid' ? `<button class="btn sm ghost" data-refund="${esc(x.charge)}">Повернути</button>` : ''}</div>`).join('') || '<span class="muted">Платежів ще не було</span>') : '<span class="muted">Завантаження…</span>'}</div>`;
+      <div class="adm-card">${p ? (p.items.map((x) => `<div class="adm-log"><b>${esc(x.name)}: +${fmt(x.amount)} ⭐${x.ton ? ` · ${x.ton.toFixed(2)} TON` : ''}</b>${x.status === 'refunded' ? ' <span class="muted">(повернено)</span>' : ''}<small>${dt(x.ts)}</small>
+        ${x.status === 'paid' && !x.ton ? `<button class="btn sm ghost" data-refund="${esc(x.charge)}">Повернути</button>` : ''}</div>`).join('') || '<span class="muted">Платежів ще не було</span>') : '<span class="muted">Завантаження…</span>'}</div>`;
   }
 
   const VIEWS = { pay: vPay, overview: vOverview, players: vPlayers, tables: vTables, economy: vEconomy, ann: vAnn, bc: vBc, flags: vFlags, log: vLog };
@@ -314,6 +324,7 @@
     switch (b.id) {
       case 'admWhSet': adm('tgWebhook', { origin: location.origin }); break;
       case 'admWhForce': armed(b, 'Точно замінити?', () => adm('tgWebhook', { origin: location.origin, force: true })); break;
+      case 'admTonScan': adm('tonScan'); break;
       case 'admWhRefresh': adm('tgInfo'); adm('payments'); break;
       case 'admQGo': adm('players', { q: S.q }); break;
       case 'admPBack': S.pid = null; adm('players', { q: S.q }); render(); break;

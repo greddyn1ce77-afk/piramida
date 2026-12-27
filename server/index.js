@@ -20,6 +20,7 @@ const { Admin } = require('./admin');
 const { ResponsibleGaming } = require('./rg');
 const { League } = require('./league');
 const { Payments } = require('./payments');
+const { TonDeposits } = require('./ton');
 const { cleanPhoto } = require('./auth');
 const { xpOf, rankOf } = require('./rank');
 
@@ -132,6 +133,11 @@ const payments = new Payments({
     send(c.ws, { t: 'deposited', amount });
     if (!c.tableId) send(c.ws, lobbyPayload(id));
   },
+});
+// TON deposits stay off until TON_ADDRESS (the receiving wallet) is set; STAR_USD = what one ⭐ costs a player in USD
+const ton = new TonDeposits({
+  payments, address: process.env.TON_ADDRESS || '', apiKey: process.env.TONCENTER_API_KEY || '',
+  starUsd: Number(process.env.STAR_USD) || 0.02, minTon: Number(process.env.TON_MIN) || 0.1,
 });
 
 const tables = new Map(
@@ -440,7 +446,9 @@ function handleAdmin(c, msg) {
     case 'bcStatus':
       return reply('bcStatus', { status: admin.bcStatus() });
     case 'payments':
-      return reply('payments', payments.list());
+      return reply('payments', { ...payments.list(), ton: ton.status() });
+    case 'tonScan':
+      return ton.scan().then((r) => reply('payments', { ...payments.list(), ton: ton.status(), done: r.credited ? `Зараховано переказів: ${r.credited}` : 'Нових переказів немає' }));
     case 'tgInfo':
       return tgApi('getWebhookInfo').then((i) => reply('tgInfo', { info: webhookView(i) })).catch((e) => send(c.ws, { t: 'error', message: e.message }));
     case 'tgWebhook': {   // an explicit, admin-only switch: nothing touches the bot's webhook until this is pressed
@@ -460,7 +468,7 @@ function handleAdmin(c, msg) {
         .then((r) => {
           const t = clients.get(r.id);
           if (t && !t.tableId) send(t.ws, lobbyPayload(r.id));
-          reply('payments', { ...payments.list(), done: `Повернено ${r.amount} ⭐` });
+          reply('payments', { ...payments.list(), ton: ton.status(), done: `Повернено ${r.amount} ⭐` });
         })
         .catch((e) => send(c.ws, { t: 'error', message: e.message }));
     case 'log':
@@ -486,6 +494,11 @@ function handle(c, msg) {
       }
       return send(c.ws, lobbyPayload(c.user.id));
     }
+    case 'tonInfo':   // where to send TON and what it is worth
+      if (!starsAllowed(c.user.id)) throw new Error('Поповнення ⭐ поки що в тестуванні');
+      if (!/^tg\d+$/.test(c.user.id)) throw new Error('Поповнення працює лише з акаунта Telegram');
+      if (!ton.enabled) throw new Error('Поповнення TON ще не налаштоване');
+      return ton.tonUsd().catch(() => null).then(() => send(c.ws, { t: 'tonInfo', ...ton.info(c.user.id.slice(2)) }));
     case 'deposit':   // ⭐ top-up: returns an invoice link that the Mini App opens with Telegram.WebApp.openInvoice
       if (!starsAllowed(c.user.id)) throw new Error('Поповнення ⭐ поки що в тестуванні');
       return payments.createInvoice(c.user.id, msg.amount)
@@ -738,7 +751,7 @@ async function loadBotUsername() {
 }
 loadBotUsername();
 
-const listen = () => server.listen(PORT, () => console.log(`Piramida server on :${PORT}${DEV_MODE ? ' (DEV_MODE)' : ''}`));
+const listen = () => server.listen(PORT, () => { console.log(`Piramida server on :${PORT}${DEV_MODE ? ' (DEV_MODE)' : ''}`); ton.start(); });
 if (!store) listen();
 else {
   // load balances from Postgres before the first player connects; if the database stays down the game
