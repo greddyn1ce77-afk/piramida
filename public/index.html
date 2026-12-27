@@ -90,6 +90,14 @@
             <g fill="#161412" stroke="url(#goldG)" stroke-width="2.2"><circle cx="46" cy="40" r="14"/><path d="M20 90 C22 68 34 62 46 62 C58 62 70 68 72 90Z"/><circle cx="82" cy="46" r="11" opacity=".8"/><path d="M68 90 C70 74 78 70 86 70 C95 70 103 75 105 90Z" opacity=".8"/></g>
           </svg>
         </button>
+        <button class="banner b-league" data-go="league">
+          <span class="bn-tag hidden" id="bnLeagueTag">Бонус</span>
+          <span class="bn-title">Ліга тижня</span>
+          <span class="bn-sub">Рейтинг, серія й досягнення</span>
+          <svg class="bn-art" viewBox="0 0 120 100" aria-hidden="true">
+            <g fill="none" stroke="url(#goldG)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M40 22h40v22a20 20 0 0 1-40 0z" fill="#161412"/><path d="M40 30H26v6a14 14 0 0 0 14 14M80 30h14v6a14 14 0 0 1-14 14"/><path d="M60 64v14M44 86h32"/></g>
+          </svg>
+        </button>
         <button class="banner b-quests" data-go="quests">
           <span class="bn-tag hidden" id="bnQuestTag">0</span>
           <span class="bn-title">Завдання</span>
@@ -349,6 +357,21 @@
         <button class="seg-btn" data-rt="stats">Статистика</button>
       </div>
       <div id="refBody"></div>
+    </main>
+
+    <!-- LEAGUE -->
+    <main id="league" class="screen hidden">
+      <div class="case-head">
+        <button class="icon-btn" id="lgBack" aria-label="Назад"><svg><use href="#i-back"/></svg></button>
+        <div class="pill-sm"><span class="chip"></span><b class="js-balance">—</b></div>
+      </div>
+      <h1 class="h-page">Ліга</h1>
+      <div class="seg" id="lgTabs">
+        <button class="seg-btn active" data-lg="board">Рейтинг</button>
+        <button class="seg-btn" data-lg="streak">Серія</button>
+        <button class="seg-btn" data-lg="ach">Досягнення</button>
+      </div>
+      <div id="lgBody"></div>
     </main>
 
     <!-- DAILY CASE -->
@@ -948,6 +971,7 @@
   <script src="rocket.js"></script>
   <script src="piramida-motion.js"></script>
   <script src="meta.js"></script>
+  <script src="league.js"></script>
   <script src="sfx.js"></script>
   <script src="fx.js"></script>
   <script src="admin.js"></script>

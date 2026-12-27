@@ -1104,3 +1104,48 @@ body.at-table .bg { display: none; }
 .adm-confirm > div { margin-top: 4px; }
 .adm-card.flag.high { border-color: rgba(226,87,76,.6); }
 .flag-pl { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+/* league, streak, achievements */
+.b-league { --accent: #f1d28a; }
+.lg-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 14px 2px 10px; }
+.lg-clock { font-family: 'Playfair Display', serif; font-size: 22px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.lg-rule { max-width: 56%; text-align: right; line-height: 1.35; }
+.lg-me { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--gold-faint); border: 1px solid var(--gold-line); margin-bottom: 6px; }
+.lg-need { font-size: 12px; font-weight: 700; color: var(--gold); white-space: nowrap; }
+.lg-note { padding: 12px 14px; border-radius: 14px; margin-top: 12px; background: rgba(120, 200, 130, .12); border: 1px solid rgba(120, 200, 130, .4); font-size: 14px; }
+.lg-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.lg-row:last-child { border-bottom: 0; }
+.lg-row.me { background: var(--gold-faint); margin: 0 -14px; padding: 10px 14px; }
+.lg-pos { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: rgba(255,255,255,.08); }
+.lg-pos.p1 { background: linear-gradient(145deg, #f6dc9a, #b8893a); color: #1a1408; }
+.lg-pos.p2 { background: linear-gradient(145deg, #e8e8ee, #9a9aa6); color: #14141a; }
+.lg-pos.p3 { background: linear-gradient(145deg, #e1a572, #9c5f2e); color: #1c1008; }
+.lg-name { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-name small { display: block; font-size: 11px; font-weight: 500; }
+.lg-net { font-weight: 800; color: #7ad08a; font-variant-numeric: tabular-nums; font-size: 14px; }
+.lg-prize { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--gold); min-width: 62px; justify-content: flex-end; }
+.lg-prize .chip { width: 14px !important; height: 14px !important; }
+.lg-empty { padding: 18px 0; }
+.sk-card { margin-top: 14px; }
+.sk-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+.sk-day { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 4px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; }
+.sk-day:last-child { grid-column: span 2; border-color: var(--gold-line); }
+.sk-day .chip { width: 18px !important; height: 18px !important; }
+.sk-n { font-size: 11px; color: var(--muted); }
+.sk-day.cur { border-color: var(--gold); box-shadow: 0 0 14px rgba(241, 210, 138, .25); }
+.sk-day.done { opacity: .6; }
+.sk-ok { position: absolute; top: 4px; right: 7px; color: #7ad08a; font-style: normal; font-weight: 800; }
+.sk-foot { margin-top: 10px; }
+.ach-sum { margin: 14px 2px 10px; }
+.ach-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.ach { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 14px 10px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); }
+.ach.done { border-color: var(--gold-line); }
+.ach b { font-size: 14px; }
+.ach .q-bar { width: 100%; }
+.ach-ok { font-size: 12px; font-weight: 700; color: var(--gold); }
+.ach-b { --s: 44px; width: var(--s); height: var(--s); flex: none; border-radius: 50%; display: inline-grid; place-items: center; }
+.ach-b svg { width: 58%; height: 58%; }
+.ach-b.on { color: #1a1408; background: linear-gradient(145deg, #f6dc9a, #b8893a); box-shadow: 0 0 12px rgba(241, 210, 138, .3), inset 0 1px 0 rgba(255,255,255,.5); }
+.ach-b.off { color: rgba(255,255,255,.35); background: rgba(255,255,255,.06); border: 1px dashed rgba(255,255,255,.18); }
+.bd-pin { position: absolute; right: -4px; bottom: -4px; z-index: 3; line-height: 0; }
+.bd-pin .ach-b { box-shadow: 0 0 0 2px #0b0a09; }

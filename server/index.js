@@ -18,6 +18,7 @@ const { SoloHub, GAMES: SOLO_GAMES, PIT_GAMES } = require('./solo');
 const { Meta } = require('./meta');
 const { Admin } = require('./admin');
 const { ResponsibleGaming } = require('./rg');
+const { League } = require('./league');
 const { cleanPhoto } = require('./auth');
 const { xpOf, rankOf } = require('./rank');
 
@@ -66,9 +67,15 @@ async function tgSend(chatId, text) {
 
 // the admin panel: ADMIN_IDS="728154755,123456" (Telegram ids, comma separated)
 const admin = new Admin({ wallet, meta, file: path.join(DATA_DIR, 'admin.json'), adminIds: process.env.ADMIN_IDS, tgSend });
-{ // statistics ride on the same hook as the tasks
+// weekly league, login streak and achievements
+const league = new League({
+  wallet, file: path.join(DATA_DIR, 'league.json'),
+  emit: (userId, msg) => { const c = clients.get(userId); if (!c) return false; send(c.ws, msg); return true; },
+  exclude: (id) => !!admin.isBanned(id) || admin.isAdmin(id),
+});
+{ // statistics and the league ride on the same hook as the tasks
   const prev = wallet.onHand;
-  wallet.onHand = (id, entry) => { if (prev) prev(id, entry); admin.onHand(id, entry); };
+  wallet.onHand = (id, entry) => { if (prev) prev(id, entry); admin.onHand(id, entry); league.onHand(id, entry); };
 }
 
 const TABLE_DEFS = [
@@ -116,6 +123,10 @@ function send(ws, msg) {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
 }
 
+function leagueMsg(id) {
+  return { t: 'league', board: league.board(id), streak: league.streak(id), ach: league.achievements(id), balance: wallet.balance(id) };
+}
+
 function lobbyPayload(userId) {
   return {
     t: 'lobby',
@@ -126,6 +137,7 @@ function lobbyPayload(userId) {
     prefs: wallet.prefs(userId),
     rg: rg.brief(userId),
     meta: { ready: meta.readyCount(userId), caseReady: meta.caseStatus(userId).available, live: meta.liveFeed(10) },
+    lg: { streak: !league.streak(userId).claimed },
     ann: admin.publicAnnouncement(),
     maint: admin.maintList(),
     tables: [...tables.values()].filter((t) => !t.isPrivate).map((t) => t.summary()),
@@ -150,8 +162,15 @@ function ranksAt(t) {
   return lv;
 }
 
+// the latest achievement badge of every human at the table (0 = none)
+function badgesAt(t) {
+  const bd = {};
+  for (const s of t.seats) if (!s.isBot) bd[s.id] = league.badge(s.id);
+  return bd;
+}
+
 function tableMsg(t, userId) {
-  return { t: 'table', table: t.view(userId), balance: wallet.balance(userId), av: avatarsAt(t), lv: ranksAt(t) };
+  return { t: 'table', table: t.view(userId), balance: wallet.balance(userId), av: avatarsAt(t), lv: ranksAt(t), bd: badgesAt(t) };
 }
 
 function broadcastTable(table) {
@@ -426,6 +445,15 @@ function handle(c, msg) {
     case 'bonus':
       if (!wallet.claimBonus(c.user.id)) throw new Error('Бонус зараз недоступний');
       return send(c.ws, lobbyPayload(c.user.id));
+    case 'league':
+      return send(c.ws, leagueMsg(c.user.id));
+    case 'streakClaim': {
+      const r = league.claimStreak(c.user.id);
+      return send(c.ws, { ...leagueMsg(c.user.id), claimed: r });
+    }
+    case 'leagueAck':
+      league.ackNote(c.user.id);
+      return;
     case 'quests':
       return send(c.ws, { t: 'quests', ...meta.quests(c.user.id), balance: wallet.balance(c.user.id) });
     case 'questClaim': {
@@ -464,6 +492,7 @@ const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8')
   .replace('src="pit.js"', `src="pit.js?v=${BUILD}"`)
   .replace('src="rocket.js"', `src="rocket.js?v=${BUILD}"`)
   .replace('src="meta.js"', `src="meta.js?v=${BUILD}"`)
+  .replace('src="league.js"', `src="league.js?v=${BUILD}"`)
   .replace('src="admin.js"', `src="admin.js?v=${BUILD}"`)
   .replace('src="fx.js"', `src="fx.js?v=${BUILD}"`)
   .replace('src="sfx.js"', `src="sfx.js?v=${BUILD}"`)

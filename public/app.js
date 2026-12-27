@@ -50,7 +50,9 @@
     const url = avatarUrl(s.id, s.name);
     const lv = !s.isBot && !BOT_AV[s.name] && state.ranks && state.ranks[s.id];
     const ring = lv ? `<i class="rk-ring rk${lv}"></i>` : '';
-    return ring + (url ? `${letter}<img class="ava-img" src="${esc(url)}" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">` : letter);
+    const bn = lv && state.badges && state.badges[s.id];
+    const pin = bn && window.PiramidaLeague ? `<i class="bd-pin">${window.PiramidaLeague.badgeByNo(bn)}</i>` : '';
+    return ring + pin + (url ? `${letter}<img class="ava-img" src="${esc(url)}" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">` : letter);
   };
   const ownPhoto = () => state.user?.photo || tg?.initDataUnsafe?.user?.photo_url || null;
   // a round avatar: the letter underneath, the Telegram photo on top when there is one
@@ -276,7 +278,7 @@
     state.screen = screen;
     if (TABS.includes(screen)) state.tab = screen;
     $('loader').classList.toggle('hidden', screen !== 'loader');
-    for (const id of [...TABS, 'table', 'solo', 'case', 'admin']) $(id).classList.toggle('hidden', screen !== id);
+    for (const id of [...TABS, 'table', 'solo', 'case', 'admin', 'league']) $(id).classList.toggle('hidden', screen !== id);
     const atTable = screen === 'table' || screen === 'solo'; // both have the top bar with a back button
     $('topbar').classList.toggle('hidden', !atTable);
     $('tabbar').classList.toggle('hidden', !TABS.includes(screen));
@@ -390,6 +392,7 @@
         state.clockOffset = m.table.serverNow - Date.now();
         state.avatars = { ...state.avatars, ...(m.av || {}) };
         state.ranks = { ...state.ranks, ...(m.lv || {}) };
+        state.badges = { ...state.badges, ...(m.bd || {}) };
         state.table = m.table;
         renderMeAva();
         if (m.balance != null) setBalance(m.balance);
@@ -407,6 +410,13 @@
       case 'quests': case 'friends': case 'case': case 'caseResult':
         if (m.balance != null && m.t !== 'caseResult') setBalance(m.balance); // the case shows its balance after the reel stops
         window.PiramidaMeta?.onMessage(m);
+        break;
+      case 'league':
+        if (m.balance != null) setBalance(m.balance);
+        window.PiramidaLeague?.onMessage(m);
+        break;
+      case 'ach': case 'lgPrize':
+        window.PiramidaLeague?.onMessage(m);
         break;
       case 'admin':
         window.PiramidaAdmin?.onMessage(m);
@@ -484,6 +494,7 @@
         <button class="btn gold sm" data-join="${t.id}" ${l.balance < t.ante * 2 ? 'disabled' : ''}>Сісти</button>
       </div>`).join('');
     window.PiramidaMeta?.renderHome(l.meta);
+    window.PiramidaLeague?.renderHome(l.lg);
     renderLobbyExtras(l);
     renderBonus($('bonusBtn'), $('bonusNote'));
     $('bonusLine').classList.toggle('hidden', $('bonusBtn').classList.contains('hidden') && $('bonusNote').classList.contains('hidden'));
